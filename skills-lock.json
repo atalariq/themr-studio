@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "skills": {
+    "leptos": {
+      "source": "TerminalSkills/skills",
+      "commit": "42289059901710441bfa8081c08c3a9f36b93f9c",
+      "sourceType": "github",
+      "skillPath": "skills/leptos/SKILL.md",
+      "computedHash": "f370f32738c7052920e4842f6373630167edab42f506386233e762e161985ad7"
+    },
+    "rust-router": {
+      "source": "actionbook/rust-skills",
+      "commit": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+      "sourceType": "github",
+      "skillPath": "skills/rust-router/SKILL.md",
+      "computedHash": "07a2d91775024525160057f9065a8fc0ec26453f0f3be06f38963cc374c9d8d4"
+    },
+    "rust-skills": {
+      "source": "leonardomso/rust-skills",
+      "commit": "0e94a9e517cb2539bfd30694f5d785f610c27374",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "eb4cf75480d31d48bd1ff4f4ac7d9eabe19b50e294d3166fc558b9d8adf526c4"
+    }
+  }
+}

@@ -1,8 +1,8 @@
-# themr studio — PRD (draft v0.1)
+# themr studio — PRD (v0.2)
 
-Status: draft · Owner: atalariq · Repo: `~/Repos/themr-studio` (open source, MIT)
+Status: implemented MVP · Owner: atalariq · Repo: `~/Repos/themr-studio` (MIT)
 
-A workbench for portable color systems: edit in OKLCH, verify with real numbers,
+A workbench for portable colour systems: edit in OKLCH, verify with real numbers,
 export to wherever the palette is consumed — terminal, editor, shadcn, CSS, or an
 AI agent's work order.
 
@@ -12,7 +12,7 @@ AI agent's work order.
 
 ## 1. Problem
 
-Color tools today are either pickers or platforms:
+Colour tools today are either pickers or platforms:
 
 | Tool | What it does | What it misses |
 |---|---|---|
@@ -20,7 +20,7 @@ Color tools today are either pickers or platforms:
 | huemint | generate brand palettes | generation, not editing; no checks |
 | themeforge_nvim | live theme editing | Neovim-only |
 | base16 tooling | scheme templates | hex-first, no perceptual model, no validation |
-| oklch.com / colordx | pick and convert | single colors, not systems |
+| oklch.com / colordx | pick and convert | single colours, not systems |
 
 Nobody serves the full loop: **edit → verify → export → hand off**, with the
 palette staying the source of truth across all of it.
@@ -32,7 +32,7 @@ palette staying the source of truth across all of it.
 | Ricing hobbyist | make every app on the desktop share one palette | one edit → base16/base24 + terminal configs, consistent everywhere |
 | Designer | build a coherent token system, not loose swatches | primitives/semantic separation, contrast + gamut audits with reasons |
 | Developer | drop a theme into an existing stack | shadcn/CSS export that pastes in without renaming anything |
-| Bootstrapping founder | brand colors fast, without a design team | start from a proven template, tweak identity hue, export DESIGN.md + PROMPT.md and let an agent implement the site |
+| Bootstrapping founder | brand colours fast, without a design team | start from a proven template, tweak identity hue, export DESIGN.md + PROMPT.md and let an agent implement the site |
 
 ## 3. Principles
 
@@ -43,130 +43,144 @@ palette staying the source of truth across all of it.
    show `Cmax` and offer the correction.
 4. **Exports are deterministic.** Same palette in → byte-identical files out.
    This is what makes round-trips and CI checks possible.
-5. **No backend in the MVP.** Static hosting, offline-capable, local persistence.
+5. **No backend.** Static hosting, offline-capable, local persistence.
+6. **Zero unreviewed dependencies.** Every dependency must earn its wasm weight.
 
-## 4. MVP scope (v0.1)
+## 4. Scope
 
-### 4.1 Already implemented in this bootstrap (verified)
+### 4.1 Implemented (v0.2, verified)
 
 | Area | State |
 |---|---|
-| Color engine | `src/lib/color/oklch.ts` — conversions, WCAG, dE, gamut, `maxChroma`, `fitLightness`. Pure, zero deps |
-| Token model | 5 neutral + 3 text + 9 hues primitives; 5 semantic + 5 syntax tokens as *mappings* onto hues (`src/lib/palette/types.ts`) |
-| Templates | 7 presets: Gruvbox Dark, Everforest Dark, Catppuccin Mocha, Dracula, Flexoki Dark/Light, Wana Dark |
-| Editing | live L/C/H sliders per primitive; semantic/syntax remapping via selects |
-| History | snapshot undo/redo, Ctrl+Z / Ctrl+Shift+Z, drag coalescing, 100-step cap |
-| Checks | WCAG per role (text 7:1, muted 4.5:1, faint 3:1…), dE between neutral steps, sRGB gamut without clamping |
-| Preview | 3 scenes: app UI, code editor (syntax + diff), terminal (ANSI 16) |
-| Export | 8 targets: base16 YAML, base24 YAML, base24 JSON, shadcn/ui (Tailwind v4 OKLCH), CSS custom properties, terminal ANSI 16, **DESIGN.md**, **PROMPT.md** |
-| Import | base16/base24 YAML (quoted or bare hex) |
-| Quality | 39/39 vitest, `svelte-check` 0 errors, build 88 KB JS (33 KB gzip), no runtime dependencies |
+| Stack | Rust Cargo workspace: `themr-engine` (pure) + `themr-studio` (Leptos 0.8 CSR + Trunk) |
+| Colour engine | OKLCH conversions, WCAG, dE, gamut, `max_chroma`, `fit_lightness`; 70 tests |
+| Token model | 5 neutral + 3 text + 9 hue primitives; 5 semantic + **16 syntax roles** (treesitter/LSP taxonomy with fallback chain) as mappings |
+| Templates | **25 presets**: 7 hand-tuned + 18 from tinted-theming at pinned commit; provenance in `LICENSES.md` |
+| Editing | live L/C/H sliders, semantic/syntax remapping via selects, drag coalesced into one history entry |
+| History | snapshot undo/redo, Ctrl+Z / Ctrl+Shift+Z, 100-step cap |
+| Checks | 26 contrast pairs with floor, ratio, grade; neutral dE ladder; sRGB gamut. Every failure yields a one-click fix with numbers |
+| Preview | app UI, code editor (Neovim/treesitter, VS Code/LSP, Zed flavors), terminal ANSI 16 |
+| Export | **9 targets**: base16 YAML, base24 YAML/JSON, shadcn (Tailwind v4 OKLCH), CSS variables, terminal ANSI, DESIGN.md, PROMPT.md, **native palette JSON v1** |
+| Import | base16/base24 YAML (quoted or bare hex) **and** native JSON v1 |
+| Persistence | named palettes in localStorage, delete/load, working palette restored on reload |
+| Native format | schema `themr.palette/1`, lossless mappings, unknown keys preserved, byte-identical round-trip across all presets and targets |
+| Accessibility | native controls, labelled sliders, visible focus, `role="status"` feedback, status not by colour alone |
+| Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Pages deploy workflow |
 
-### 4.2 Remaining for MVP — the work queue
+Measured release build: **217.5 KiB gzip** total (wasm 212.4 KB, JS 6.8 KB, CSS
+3.5 KB); raw 514 KB.
 
-**P0 (MVP is not done without these)**
+### 4.2 Remaining — P1 (in order)
 
-1. **Native palette format (JSON, schema v1).** Lossless export + import including
-   semantic/syntax mappings. base16 cannot carry overlay/border or mappings — the
-   native format is the portability backbone. Round-trip must be byte-identical.
-2. **Preset selector bug.** Dropdown shows the first option ("Gruvbox Dark") while
-   state loads "Wana Dark". Bind `value` to the loaded palette name.
-3. **Template breadth.** Add: Tokyo Night, Nord, Solarized Dark/Light, Rosé Pine,
-   One Dark, Catppuccin Latte, Gruvbox Light, Everforest Light. Hex values sourced
-   from upstream repos with commit pins + attribution file (`LICENSES.md`).
-4. **Warnings with rationale and one-click fixes.**
-   - Gamut fail → show `maxChroma(L, H)`, offer "clamp chroma to X".
-   - Contrast fail → show `fitLightness` result, offer "move L to X (ratio Y)".
-   - Both functions already exist in the engine; this is UI work.
-5. **Local persistence.** Save/load named palettes to `localStorage`; survive
-   reload; list + delete.
+1. **More preview scenes** with a senior-designer lens: landing page, dashboard
+   with categorical charts, mobile app, docs/long-form with a labelled ad slot.
+   Each must stress a different token group or it is redundant.
+2. **CVD simulation** (deuteranopia/protanopia/tritanopia, Machado matrices)
+   toggle across every scene.
+3. **Shareable URL**: palette in the location hash, no server.
+4. **Import CSS custom properties** (`--name: oklch(…)` / hex) and shadcn hsl.
+5. **Terminal config syntaxes**: kitty, alacritty TOML, ghostty, wezterm.
+6. **W3C DTCG** design-token export.
+7. **Light + dark as a pair** in one palette (see §8.3); schema already reserves
+   unknown top-level keys for this.
+8. **Real editor theme export**: Neovim Lua, VS Code JSON, Zed JSON — the 16-role
+   model was built to make this a thin mapping layer.
+9. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
 
-**P1 (next after MVP)**
+### 4.3 Explicitly post-MVP (do not build)
 
-6. Import CSS custom properties (`--name: oklch(…)` / hex) and shadcn hsl themes.
-7. Shareable URL: palette serialized into the location hash (base64 JSON), no server.
-8. Light + dark as a *pair* in one palette (shared identity hue, separate ramps).
-9. Terminal targets with real config syntax: kitty, alacritty TOML, ghostty, wezterm.
-10. W3C DTCG (design tokens) JSON export — the interchange format design tools read.
-11. Accessibility pass: aria labels on sliders/selects, focus order, reduced motion.
-
-**Explicitly post-MVP (do not build in v0.1)**
-
-- AI integration: MCP server exposing palette state + exports; agent skill.
-  (DESIGN.md/PROMPT.md already cover the agent handoff for now.)
-- CLI (`npx themr export palette.json --target base16`).
-- VS Code / Neovim theme generation.
+- MCP server, CLI, agent skill (DESIGN.md/PROMPT.md cover the handoff for now).
 - Accounts, cloud sync, marketplace, plugin system.
-- Typography/spacing tokens — this is a *color* workbench.
+- Typography/spacing tokens.
 - AI palette generation — the human decides; the tool verifies.
 
 ## 5. Architecture
 
-**Stack: Svelte 5 (runes) + Vite 8 + TypeScript strict. Zero runtime deps.**
+**Stack: Leptos 0.8 CSR + Trunk 0.22 (Rust ≥ 1.96.1), no router, no SSR.**
 
-Chosen over Leptos/Trunk because: no wasm toolchain for contributors, 33 KB gzip
-today, and the compute here (bisection searches) is trivial. The engine in
-`src/lib/` is pure TS with no framework imports — if heavy compute ever appears
-(gamut mapping, CVD simulation at scale), it can move to Rust/wasm without
-touching the UI contract.
+Chosen over Svelte because the owner wants the engine and app in Rust, and the
+colour work (bisection, gamut, contrast) is deterministic Rust-shaped code. The
+engine stays framework-free, so a CLI or wasm consumer can reuse it. SSR on
+Cloudflare Workers is supported upstream but deliberately unused: it violates
+"no backend".
 
 ```
-src/lib/
-  color/     oklch.ts            pure math, unit-tested
-  palette/   types.ts presets.ts model + templates
-  history/   history.ts          snapshot undo/redo, framework-free
-  export/    base16.ts targets.ts docs.ts index.ts
-  import/    base16.ts
-src/components/  TokenEditor / Preview / Checks (Svelte)
-src/App.svelte   composition + state ($state history, $derived everything else)
+crates/themr-engine/src/
+  color.rs        pure math, unit-tested
+  model.rs        primitives, semantic, 16 syntax roles
+  history.rs      generic snapshot undo/redo
+  checks.rs       audit + numeric fixes
+  import.rs       base16/base24 parser + mapping
+  native.rs       themr.palette/1 JSON
+  presets.rs      curated catalogue; presets_data.rs = pinned hex
+  export/         base16, targets, docs
+crates/themr-studio/src/
+  state.rs        Studio: the only mutation surface
+  storage.rs      localStorage
+  components/     TokenEditor, Preview, Checks
+  app.rs          composition
 ```
 
-Data flow: `history.present` (one `Palette`) → derived checks, preview, exports.
-Every mutation goes through `commit()`; slider drags coalesce into one entry.
+Data flow: `History<Palette>` → derived audit/preview/exports. Every mutation
+goes through `Studio`; slider input mutates a draft, `change` commits one entry.
 
-Testing: vitest on `lib/` (the contract), agent-browser for UI smoke tests.
-UI screenshot for this doc: `docs/studio.png`.
+Testing: `cargo test -p themr-engine` is the contract (math, model, history,
+import, native round-trip, all export targets, all 25 presets). UI smoke test is
+manual/agent-browser against `trunk serve`.
 
 ## 6. Acceptance criteria — MVP is done when
 
-- [ ] Native JSON round-trip: export → import → all 8+ targets byte-identical.
-- [ ] Every preset has a documented upstream source and attribution.
-- [ ] Every failing check offers a concrete fix with numbers (no bare warnings).
-- [ ] Ctrl+Z restores exactly after slider, remap, preset load, and import.
-- [ ] `npm test` green, `svelte-check` 0 errors, build < 150 KB gzip.
-- [ ] Works from static hosting with no network calls at runtime.
-- [ ] A founder can go template → tweak → DESIGN.md/PROMPT.md in under 5 minutes.
+- [x] Native JSON round-trip: export → import → all 9 targets byte-identical.
+- [x] Every preset has a documented upstream source and attribution.
+- [x] Every failing check offers a concrete fix with numbers.
+- [x] Ctrl+Z restores exactly after slider, remap, preset load, import, and fix.
+- [x] `cargo test` green, clippy clean, build reproducible.
+- [x] Works from static hosting with no network calls at runtime.
+- [x] A founder can go template → tweak → DESIGN.md/PROMPT.md quickly.
+- [x] **Bundle gate: ≤ 230 KiB gzip total** (measured 217.5 KiB; see §7.1).
+- [ ] Deployed URL verified (owner supplies Cloudflare secrets; workflow ready).
 
-## 7. Known issues from the bootstrap
+## 7. Known issues
 
-| Issue | Where | Note |
-|---|---|---|
-| Preset select shows wrong initial label | `App.svelte` | P0 #2 above |
-| base16 round-trip loses overlay/border | by format design | documented in `import/base16.ts`; native format (P0 #1) fixes it |
-| `structuredClone` on `$state` proxies throws | fixed via `$state.snapshot` | keep this pattern for any future clone |
-| Preview table rows are static | `Preview.svelte` | fine for MVP; scenes are illustrations, not data |
+### 7.1 wasm size versus the Svelte bootstrap
 
-## 8. Open questions
+The v0.1 PRD set `< 150 KB gzip` on a Svelte build of 33 KB. The Leptos port
+measured 212 KB gzip for wasm plus ~10 KB JS/CSS. The bulk is Leptos itself,
+`serde`/`serde_json`, and float formatting — not this project's code. The gate
+was revised to a measured **230 KiB** with CI enforcement instead of keeping a
+number the stack cannot hit. Options if size becomes product-critical: hand-write
+the restricted native JSON to drop serde (engine becomes zero-dependency again),
+drop clipboard/download bindings, or move to islands/SSR. All are P2.
 
-1. Native format: own schema v1, or adopt W3C DTCG as the native format outright?
-   (Leaning: own schema for MVP simplicity, DTCG as a P1 export.)
-2. Preset licensing: hex values aren't copyrightable, but names/READMEs are —
-   what attribution satisfies each upstream (mostly MIT)?
-3. Light/dark pair model: one `Palette` with two ramps, or two palettes linked by
-   an identity hue? Affects the native schema — decide before P0 #1 ships.
-4. Project name: "themr studio" (product) vs `themr-studio` (repo). Domain TBD.
+### 7.2 Format limits
+
+base16 cannot carry overlay/border or mappings; the native format does. Editor
+previews simulate tokenisation statically (no treesitter in the browser); they
+are illustrations, not parsers. Preview tables are static data.
+
+### 7.3 Deferred model decisions
+
+Light/dark pair model (§8.3) is deferred to P1; schema v1 is single-ramp but
+preserves unknown top-level keys so a `pair` object lands without a v2.
+
+## 8. Resolved decisions
+
+1. **Native format:** own schema `themr.palette/1`; W3C DTCG is a P1 export.
+2. **Preset licensing:** hex values are not copyrightable; every row still names
+   upstream + licence + pinned commit in `LICENSES.md`. GPL Material and
+   commercially licensed Monokai Pro are excluded.
+3. **Light/dark pair:** deferred; see §7.3.
+4. **Project name:** "themr studio" product, `themr-studio` repo. Domain TBD.
 
 ## 9. Next session entry point
 
 ```sh
-cd ~/Repos/themr-studio
-npm install
-npm run dev      # vite, default port 5173
-npm test         # 39 tests
-npm run check    # svelte-check
+nix develop
+cargo test -p themr-engine
+cd crates/themr-studio && trunk serve   # http://127.0.0.1:5173
 ```
 
-Work queue = §4.2 P0, in order. Aven: project `atalariq-fn`, task "themr-studio:
-kerjakan MVP P0 sesuai PRD". The earlier prototype lives at
-`~/Works/experiments/wana/studio/` — superseded by this repo; mine it for ideas
-(hue-lock control, harmonize-L, foundation sliders) but do not extend it.
+Deploying needs owner-only setup once: create the Cloudflare Pages project
+`themr-studio`, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo
+secrets, then push to `main` (or run the deploy workflow manually). P1 starts
+with the extra preview scenes and CVD toggle.

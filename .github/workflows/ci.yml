@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: engine contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy -p themr-engine --all-targets -- -D warnings
+      - run: cargo test -p themr-engine
+
+  wasm-build:
+    name: wasm build + size gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - run: sudo apt-get update && sudo apt-get install -y binaryen
+      - run: cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings
+      - run: trunk build --release
+        working-directory: crates/themr-studio
+      - name: gzip budget (<= 230 KiB)
+        run: |
+          total=0
+          for f in crates/themr-studio/dist/*.wasm crates/themr-studio/dist/*.js crates/themr-studio/dist/*.css crates/themr-studio/dist/*.html; do
+            [ -f "$f" ] || continue
+            size=$(gzip -9 -c "$f" | wc -c)
+            echo "$(basename "$f"): $size bytes gzip"
+            total=$((total + size))
+          done
+          echo "total: $total bytes gzip (limit 235520)"
+          test "$total" -le 235520

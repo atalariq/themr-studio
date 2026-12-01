@@ -1,5 +1,9 @@
 node_modules/
 dist/
+crates/themr-studio/dist/
+target/
+.direnv/
+result
 .DS_Store
 *.local
 coverage/
