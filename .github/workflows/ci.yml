@@ -14,7 +14,7 @@ jobs:
     name: engine contract
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -27,7 +27,7 @@ jobs:
     name: wasm build + size gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -35,7 +35,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: trunk
-      - run: sudo apt-get update && sudo apt-get install -y binaryen
+      - uses: ./.github/actions/setup-binaryen
       - run: cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings
       - run: trunk build --release
         working-directory: crates/themr-studio

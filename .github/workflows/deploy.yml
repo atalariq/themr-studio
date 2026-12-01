@@ -1,24 +1,30 @@
 name: deploy
 
 on:
-  push:
+  # Only publish a commit whose CI passed. Manual dispatch bypasses the wait.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  deployments: write
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: deploy-main
   cancel-in-progress: true
 
 jobs:
-  cloudflare-pages:
-    name: build + deploy to Cloudflare Pages
+  deploy:
+    name: build + deploy to Cloudflare Workers
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -26,12 +32,12 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: trunk
-      - run: sudo apt-get update && sudo apt-get install -y binaryen
+      - uses: ./.github/actions/setup-binaryen
       - run: trunk build --release
         working-directory: crates/themr-studio
-      # Direct upload: the Pages build image has no Rust/Trunk toolchain.
-      - uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy crates/themr-studio/dist --project-name=themr-studio --branch=main
+      # Wrangler is pinned: a new major can change assets semantics.
+      - name: Deploy to Workers Static Assets
+        run: npx --yes wrangler@4.169.1 deploy --config wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -41,14 +41,27 @@ AGENTS.md              working rules for coding agents
 
 ## Deploy (owner steps)
 
-The workflow deploys the static `dist/` to Cloudflare Pages via Wrangler direct
-upload. Before the first deploy:
+The workflow builds `crates/themr-studio/dist` and deploys it to **Cloudflare
+Workers Static Assets** with Wrangler 4 (`wrangler.jsonc`, assets-only, SPA
+fallback). Static asset requests are free and unlimited.
 
-1. Create a Pages project named `themr-studio`.
-2. Add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-3. Push to `main`, or run the **deploy** workflow manually.
+Before the first deploy:
 
-Cloudflare Pages has no non-commercial clause, which is why it is preferred over
+1. Enable a `workers.dev` subdomain once: Workers & Pages → **Your subdomain**.
+2. Create a placeholder Worker named `themr-studio` (Hello World). Deploying
+   over an existing Worker only needs **Workers Scripts: Edit**; creating a new
+   one needs **Admin**.
+3. Create an API token: My Profile → API Tokens → Account → **Workers Scripts
+   → Edit** (use Admin for the very first create if you skip step 2).
+4. Add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+5. Push to `main`, or run the **deploy** workflow manually. A push deploys
+   only after the `ci` workflow succeeds.
+
+The Worker is served at `https://themr-studio.<subdomain>.workers.dev`. Custom
+domains require the domain's nameservers to be on Cloudflare; Workers does not
+support an external CNAME custom domain the way Pages did.
+
+Cloudflare has no non-commercial clause, which is why it is preferred over
 Vercel Hobby for a site that may later carry ads.
 
 ## Licence

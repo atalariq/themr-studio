@@ -65,7 +65,7 @@ palette staying the source of truth across all of it.
 | Persistence | named palettes in localStorage, delete/load, working palette restored on reload |
 | Native format | schema `themr.palette/1`, lossless mappings, unknown keys preserved, byte-identical round-trip across all presets and targets |
 | Accessibility | native controls, labelled sliders, visible focus, `role="status"` feedback, status not by colour alone |
-| Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Pages deploy workflow |
+| Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) |
 
 Measured release build: **218 KiB gzip** total (wasm 212.1 KB, JS 6.8 KB, CSS
 3.5 KB, HTML 0.7 KB); raw ~516 KB.
@@ -180,7 +180,11 @@ cargo test -p themr-engine
 cd crates/themr-studio && trunk serve   # http://127.0.0.1:5173
 ```
 
-Deploying needs owner-only setup once: create the Cloudflare Pages project
-`themr-studio`, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo
-secrets, then push to `main` (or run the deploy workflow manually). P1 starts
-with the extra preview scenes and CVD toggle.
+Deploying needs owner-only setup once: enable a `workers.dev` subdomain, create
+a placeholder Worker named `themr-studio`, add a token with **Workers Scripts:
+Edit** (Admin for the very first create), and set `CLOUDFLARE_API_TOKEN` plus
+`CLOUDFLARE_ACCOUNT_ID` repo secrets. Then push to `main` (or run the deploy
+workflow manually). The site is served at
+`https://themr-studio.<subdomain>.workers.dev` from `wrangler.jsonc`
+(assets-only, SPA fallback; static requests are free). P1 starts with the extra
+preview scenes and CVD toggle.

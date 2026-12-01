@@ -1,0 +1,34 @@
+name: setup-binaryen
+description: Install a pinned wasm-opt. Ubuntu's apt binaryen is too old for --enable-bulk-memory-opt.
+
+runs:
+  using: composite
+  steps:
+    - name: Cache wasm-opt
+      id: cache
+      uses: actions/cache@v6
+      with:
+        path: ~/.local/bin/wasm-opt
+        key: binaryen-133-wasm-opt-linux-x64-v1
+
+    - name: Download wasm-opt 133
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -fsSL \
+          https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz \
+          -o /tmp/binaryen.tar.gz
+        tar -xzf /tmp/binaryen.tar.gz -C /tmp binaryen-version_133/bin/wasm-opt
+        mkdir -p "$HOME/.local/bin"
+        install -m 755 /tmp/binaryen-version_133/bin/wasm-opt "$HOME/.local/bin/wasm-opt"
+
+    - name: Put wasm-opt on PATH
+      shell: bash
+      run: |
+        chmod +x "$HOME/.local/bin/wasm-opt"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - name: Verify wasm-opt
+      shell: bash
+      run: wasm-opt --version

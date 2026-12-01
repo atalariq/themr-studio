@@ -3,6 +3,7 @@ dist/
 crates/themr-studio/dist/
 target/
 .direnv/
+.wrangler/
 result
 .DS_Store
 *.local
