@@ -3,7 +3,8 @@
 A workbench for portable colour systems: edit in OKLCH, verify with real
 numbers, export to wherever the palette is consumed.
 
-- **Canonical OKLCH.** Hex and CSS are generated outputs.
+- **Canonical OKLCH.** Hex and CSS are generated outputs, and every primitive
+  also accepts typed `#rrggbb` / `#rgb` input.
 - **Three layers.** Primitives → semantic tokens → syntax roles (16, treesitter
   and LSP shaped) stay separate.
 - **Checks that fix.** Every failing contrast or gamut row gives you the number
@@ -13,6 +14,8 @@ numbers, export to wherever the palette is consumed.
 - **25 curated presets** with pinned upstream provenance in
   [LICENSES.md](LICENSES.md).
 - **No backend.** Static build, localStorage persistence, no network calls.
+- **The workbench themes itself.** The whole chrome follows the palette live,
+  with a neutral fallback when a palette cannot carry readable text.
 
 ## Develop
 
