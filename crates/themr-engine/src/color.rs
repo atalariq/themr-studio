@@ -97,6 +97,11 @@ pub fn oklch_to_hex(o: Oklch) -> String {
 
 pub fn hex_to_rgb(hex: &str) -> Rgb {
     let h = hex.trim().trim_start_matches('#');
+    // Callers that show a message use `parse_hex`; this stays total so a stray
+    // string can never panic the wasm module.
+    if !h.is_ascii() || (h.len() != 3 && h.len() != 6) {
+        return [0.0; 3];
+    }
     if h.len() == 3 {
         let mut out = [0.0; 3];
         for (i, ch) in h.chars().enumerate() {
@@ -115,6 +120,50 @@ pub fn hex_to_rgb(hex: &str) -> Rgb {
 
 pub fn hex_to_oklch(hex: &str) -> Oklch {
     rgb_to_oklch(hex_to_rgb(hex))
+}
+
+/// Why a typed hex cannot become a token colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HexError {
+    Shape,
+    Alpha,
+}
+
+impl HexError {
+    pub const fn message(self) -> &'static str {
+        match self {
+            HexError::Shape => "use #rrggbb or #rgb",
+            HexError::Alpha => "the model has no alpha",
+        }
+    }
+}
+
+/// Strict hex input for the editor: optional `#`, 3 or 6 digits, any case.
+/// `hex_to_oklch` stays lenient for trusted import data; a person typing gets a
+/// reason instead of a silent black.
+pub fn parse_hex(input: &str) -> Result<Oklch, HexError> {
+    let h = input.trim();
+    let h = h.strip_prefix('#').unwrap_or(h);
+    if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(HexError::Shape);
+    }
+    match h.len() {
+        3 | 6 => Ok(hex_to_oklch(h)),
+        4 | 8 => Err(HexError::Alpha),
+        _ => Err(HexError::Shape),
+    }
+}
+
+/// Hex carries no reliable hue near grey, so keep the token's hue there instead
+/// of adopting numerical noise from the conversion.
+pub fn parse_hex_keeping_hue(input: &str, previous: Oklch) -> Result<Oklch, HexError> {
+    const NOISE: f64 = 0.002;
+    let parsed = parse_hex(input)?;
+    Ok(if parsed.c < NOISE {
+        Oklch::new(parsed.l, parsed.c, previous.h)
+    } else {
+        parsed
+    })
 }
 
 pub fn luminance(rgb: Rgb) -> f64 {
@@ -267,6 +316,83 @@ mod tests {
             "#bd93f9", "#a7c080",
         ] {
             assert_eq!(oklch_to_hex(hex_to_oklch(hex)), hex);
+        }
+    }
+
+    #[test]
+    fn parses_the_hex_shapes_people_type() {
+        for (input, want) in [
+            ("#7abb87", "#7abb87"),
+            ("7abb87", "#7abb87"),
+            ("#7ABB87", "#7abb87"),
+            ("  7ABb87  ", "#7abb87"),
+            ("#7ab", "#77aabb"),
+            ("7AB", "#77aabb"),
+            ("#fff", "#ffffff"),
+        ] {
+            let got = parse_hex(input).unwrap_or_else(|_| panic!("{input}"));
+            assert_eq!(oklch_to_hex(got), want, "{input}");
+        }
+    }
+
+    #[test]
+    fn rejects_alpha_and_malformed_hex_with_a_reason() {
+        for (input, want) in [
+            ("#abcd", HexError::Alpha),
+            ("#aabbccdd", HexError::Alpha),
+            ("", HexError::Shape),
+            ("#", HexError::Shape),
+            ("##fff", HexError::Shape),
+            ("#ggg", HexError::Shape),
+            ("#gggg", HexError::Shape),
+            ("#abcde", HexError::Shape),
+            ("#abcdefa", HexError::Shape),
+            ("red", HexError::Shape),
+        ] {
+            assert_eq!(parse_hex(input), Err(want), "{input:?}");
+        }
+    }
+
+    #[test]
+    fn keeps_the_hue_of_a_grey() {
+        let previous = Oklch::new(0.5, 0.1, 210.0);
+        let grey = parse_hex_keeping_hue("#808080", previous).unwrap();
+        assert!(grey.c < 0.002);
+        assert_eq!(grey.h, 210.0);
+
+        let green = parse_hex_keeping_hue("#7abb87", previous).unwrap();
+        assert!((green.h - 210.0).abs() > 1.0);
+    }
+
+    #[test]
+    fn malformed_hex_never_panics_the_converter() {
+        for input in ["", "#", "abcde", "#abcdefa", "éé", "#gggggg"] {
+            assert_eq!(hex_to_rgb(input), [0.0, 0.0, 0.0], "{input:?}");
+        }
+    }
+
+    #[test]
+    fn round_trips_a_sampled_rgb_lattice() {
+        for r in (0..=255u8).step_by(17) {
+            for g in (0..=255u8).step_by(17) {
+                for b in (0..=255u8).step_by(17) {
+                    let hex = format!("#{r:02x}{g:02x}{b:02x}");
+                    assert_eq!(oklch_to_hex(hex_to_oklch(&hex)), hex);
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "16.7M conversions; run with -- --ignored"]
+    fn round_trips_every_8_bit_colour() {
+        for r in 0..=255u8 {
+            for g in 0..=255u8 {
+                for b in 0..=255u8 {
+                    let hex = format!("#{r:02x}{g:02x}{b:02x}");
+                    assert_eq!(oklch_to_hex(hex_to_oklch(&hex)), hex);
+                }
+            }
         }
     }
 

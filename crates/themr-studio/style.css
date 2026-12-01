@@ -101,8 +101,28 @@ select {
 .tok-head { display: flex; align-items: center; gap: 7px; }
 .swatch { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #00000066; flex: none; }
 .tok-name { font: 500 12px/1.2 var(--mono); }
-.tok-role { font-size: 10.5px; color: var(--ui-faint); }
-.tok-hex { margin-left: auto; font: 11px/1 var(--mono); color: var(--ui-faint); }
+.tok-role {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  color: var(--ui-faint);
+}
+.tok-hex-input {
+  flex: none;
+  width: 70px;
+  padding: 2px 4px;
+  font: 11px/1.4 var(--mono);
+  color: var(--ui-text);
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 3px;
+}
+.tok-hex-input[aria-invalid="true"] { border-color: var(--ui-danger); }
+.tok-error { margin: 4px 0 0 23px; padding-left: 6px; border-left: 2px solid var(--ui-danger); font-size: 10.5px; color: var(--ui-text); }
+.tok-error:empty { display: none; }
 .sliders { margin: 5px 0 0 23px; }
 .sliders label { display: grid; grid-template-columns: 12px 1fr 44px; gap: 6px; align-items: center; margin-top: 3px; }
 .sliders .ch { font: 10.5px/1 var(--mono); color: var(--ui-faint); }

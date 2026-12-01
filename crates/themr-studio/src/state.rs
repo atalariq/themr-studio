@@ -78,6 +78,18 @@ impl Studio {
         self.drag.set(None);
     }
 
+    /// A typed value is its own action: close any open drag first so the two
+    /// never merge, and skip the entry when nothing actually changed.
+    pub fn set_primitive_commit(&self, key: PrimitiveKey, value: Oklch) {
+        self.commit_drag();
+        let before = self.palette_untracked();
+        let mut next = before.clone();
+        next.set_primitive(key, value);
+        if next != before {
+            self.commit(next);
+        }
+    }
+
     pub fn set_semantic(&self, key: SemanticKey, hue: themr_engine::HueKey) {
         let mut draft = self.palette_untracked();
         draft.semantic.set(key, hue);

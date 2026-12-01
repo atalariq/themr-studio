@@ -1,12 +1,29 @@
 use leptos::prelude::*;
-use themr_engine::{Oklch, PrimitiveKey, format_oklch, oklch_to_hex};
+use themr_engine::{
+    HexError, Oklch, PrimitiveKey, format_oklch, oklch_to_hex, parse_hex, parse_hex_keeping_hue,
+};
+use wasm_bindgen::JsCast;
+use web_sys::KeyboardEvent;
 
 use crate::state::Studio;
 
-/// One editable primitive: swatch, hex, and L/C/H sliders.
+/// A partial hex is not a mistake yet: `#7a` still becomes valid.
+fn typing_error(value: &str) -> Option<&'static str> {
+    let trimmed = value.trim();
+    let h = trimmed.strip_prefix('#').unwrap_or(trimmed);
+    let partial = h.len() != 4 && h.len() < 6 && h.bytes().all(|b| b.is_ascii_hexdigit());
+    if partial {
+        None
+    } else {
+        parse_hex(value).err().map(HexError::message)
+    }
+}
+
+/// One editable primitive: swatch, hex field, and L/C/H sliders.
 ///
 /// A drag is opened on the first input event and closed on `change`, so the
-/// whole drag lands in history as one entry.
+/// whole drag lands in history as one entry. A typed hex commits once, on Enter
+/// or blur, and never merges into an open drag.
 #[component]
 pub fn TokenEditor(
     studio: Studio,
@@ -20,6 +37,24 @@ pub fn TokenEditor(
     let l_out = Memo::new(move |_| format!("{:.0}", color.get().l * 100.0));
     let c_out = Memo::new(move |_| format!("{:.3}", color.get().c));
     let h_out = Memo::new(move |_| format!("{:.0}", color.get().h));
+
+    let draft = RwSignal::new(String::new());
+    let focused = RwSignal::new(false);
+    let error = RwSignal::new(None::<&'static str>);
+    let escaped = StoredValue::new(false);
+    let last_canonical = StoredValue::new(String::new());
+
+    // Follow the palette (slider, preset, undo) unless the person is mid-edit.
+    // Undo while focused still wins when the field has not been touched.
+    Effect::new(move |_| {
+        let canonical = hex.get();
+        let untouched = draft.get_untracked() == last_canonical.get_value();
+        if !focused.get_untracked() || untouched {
+            draft.set(canonical.clone());
+            error.set(None);
+        }
+        last_canonical.set_value(canonical);
+    });
 
     let set_l = move |ev| {
         if let Ok(v) = event_target_value(&ev).parse::<f64>() {
@@ -41,14 +76,86 @@ pub fn TokenEditor(
     };
     let commit = move |_| studio.commit_drag();
 
+    let commit_hex = move || -> bool {
+        let previous = color.get_untracked();
+        match parse_hex_keeping_hue(&draft.get_untracked(), previous) {
+            Ok(value) => {
+                studio.set_primitive_commit(key, value);
+                draft.set(oklch_to_hex(value));
+                error.set(None);
+                true
+            }
+            Err(e) => {
+                error.set(Some(e.message()));
+                false
+            }
+        }
+    };
+
+    let on_focus = move |_| focused.set(true);
+    let on_input = move |ev| {
+        let value = event_target_value(&ev);
+        error.set(typing_error(&value));
+        draft.set(value);
+    };
+    let on_keydown = move |ev: KeyboardEvent| match ev.key().as_str() {
+        "Enter" => {
+            ev.prevent_default();
+            commit_hex();
+        }
+        "Escape" => {
+            ev.prevent_default();
+            escaped.set_value(true);
+            focused.set(false);
+            error.set(None);
+            draft.set(hex.get_untracked());
+            if let Some(el) = ev
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = el.blur();
+            }
+        }
+        _ => {}
+    };
+    let on_blur = move |_| {
+        focused.set(false);
+        if escaped.get_value() {
+            escaped.set_value(false);
+            return;
+        }
+        if !commit_hex() {
+            draft.set(hex.get_untracked());
+            error.set(None);
+        }
+    };
+
+    let error_id = format!("hex-err-{}", key.as_str());
+
     view! {
         <div class="tok">
             <div class="tok-head">
                 <span class="swatch" style=move || format!("background: {}", hex.get())></span>
                 <span class="tok-name">{label}</span>
-                <span class="tok-role">{role}</span>
-                <span class="tok-hex">{move || hex.get()}</span>
+                <span class="tok-role" title=role>{role}</span>
+                <input
+                    class="tok-hex-input"
+                    type="text"
+                    spellcheck="false"
+                    autocomplete="off"
+                    aria-label=format!("{label} hex")
+                    aria-invalid=move || error.get().is_some().to_string()
+                    aria-describedby=error_id.clone()
+                    prop:value=move || draft.get()
+                    on:focus=on_focus
+                    on:input=on_input
+                    on:keydown=on_keydown
+                    on:blur=on_blur
+                />
             </div>
+            <p class="tok-error" id=error_id role="status">
+                {move || error.get().unwrap_or_default()}
+            </p>
             <div class="sliders">
                 <label>
                     <span class="ch">"L"</span>

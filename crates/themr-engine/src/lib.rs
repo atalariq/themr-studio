@@ -14,9 +14,9 @@ pub mod presets;
 
 pub use checks::{Audit, ContrastCheck, Fix, GamutIssue, apply_fix, audit};
 pub use color::{
-    Oklch, contrast, contrast_hex, delta_e, fit_lightness, format_oklch, hex_to_oklch, hex_to_rgb,
-    in_gamut, max_chroma, oklch_to_hex, oklch_to_linear, oklch_to_rgb, parse_oklch, rgb_to_oklch,
-    wcag_grade,
+    HexError, Oklch, contrast, contrast_hex, delta_e, fit_lightness, format_oklch, hex_to_oklch,
+    hex_to_rgb, in_gamut, max_chroma, oklch_to_hex, oklch_to_linear, oklch_to_rgb, parse_hex,
+    parse_hex_keeping_hue, parse_oklch, rgb_to_oklch, wcag_grade,
 };
 pub use export::{TARGETS, Target, filename_for, render_target, target, targets};
 pub use history::{HISTORY_LIMIT, History, can_redo, can_undo, commit, create_history, redo, undo};
