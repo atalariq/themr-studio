@@ -67,8 +67,8 @@ palette staying the source of truth across all of it.
 | Accessibility | native controls, labelled sliders, visible focus, `role="status"` feedback, status not by colour alone |
 | Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Pages deploy workflow |
 
-Measured release build: **217.5 KiB gzip** total (wasm 212.4 KB, JS 6.8 KB, CSS
-3.5 KB); raw 514 KB.
+Measured release build: **218 KiB gzip** total (wasm 212.1 KB, JS 6.8 KB, CSS
+3.5 KB, HTML 0.7 KB); raw ~516 KB.
 
 ### 4.2 Remaining — P1 (in order)
 
@@ -137,7 +137,7 @@ manual/agent-browser against `trunk serve`.
 - [x] `cargo test` green, clippy clean, build reproducible.
 - [x] Works from static hosting with no network calls at runtime.
 - [x] A founder can go template → tweak → DESIGN.md/PROMPT.md quickly.
-- [x] **Bundle gate: ≤ 230 KiB gzip total** (measured 217.5 KiB; see §7.1).
+- [x] **Bundle gate: ≤ 230 KiB gzip total** (measured 218 KiB; see §7.1).
 - [ ] Deployed URL verified (owner supplies Cloudflare secrets; workflow ready).
 
 ## 7. Known issues
