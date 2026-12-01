@@ -1,0 +1,11 @@
+[package]
+name = "themr-engine"
+description = "Pure colour engine and token model for themr studio. No UI, no network, no globals."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

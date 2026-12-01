@@ -1,0 +1,63 @@
+//! localStorage persistence. Named palettes plus the working palette, both in
+//! the native format so nothing is lost on save.
+
+use std::collections::BTreeMap;
+
+use themr_engine::{Palette, from_native_json, to_native_json};
+
+const INDEX_KEY: &str = "themr.studio.palettes.v1";
+const CURRENT_KEY: &str = "themr.studio.current.v1";
+
+fn storage() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok()?
+}
+
+fn read_index() -> BTreeMap<String, String> {
+    storage()
+        .and_then(|s| s.get_item(INDEX_KEY).ok().flatten())
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+fn write_index(index: &BTreeMap<String, String>) {
+    if let Some(s) = storage()
+        && let Ok(raw) = serde_json::to_string(index)
+    {
+        let _ = s.set_item(INDEX_KEY, &raw);
+    }
+}
+
+/// Named palettes, sorted by name.
+pub fn saved_names() -> Vec<String> {
+    read_index().keys().cloned().collect()
+}
+
+pub fn load(name: &str) -> Option<Palette> {
+    read_index()
+        .get(name)
+        .and_then(|raw| from_native_json(raw).ok())
+}
+
+pub fn save(name: &str, palette: &Palette) {
+    let mut index = read_index();
+    index.insert(name.to_string(), to_native_json(palette));
+    write_index(&index);
+}
+
+pub fn delete(name: &str) {
+    let mut index = read_index();
+    index.remove(name);
+    write_index(&index);
+}
+
+pub fn persist_current(palette: &Palette) {
+    if let Some(s) = storage() {
+        let _ = s.set_item(CURRENT_KEY, &to_native_json(palette));
+    }
+}
+
+pub fn restore_current() -> Option<Palette> {
+    storage()
+        .and_then(|s| s.get_item(CURRENT_KEY).ok().flatten())
+        .and_then(|raw| from_native_json(&raw).ok())
+}

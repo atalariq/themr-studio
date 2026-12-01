@@ -1,0 +1,111 @@
+//! Shared UI state. One place owns every mutation so undo behaves the same for
+//! a slider drag, a preset load, an import, and a gamut fix.
+
+use leptos::prelude::*;
+use themr_engine::{
+    History, Oklch, Palette, PrimitiveKey, SemanticKey, SyntaxKey, SyntaxTarget, commit,
+    create_history, preset, redo, undo,
+};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Scene {
+    App,
+    Editor,
+    Terminal,
+}
+
+#[derive(Clone, Copy)]
+pub struct Studio {
+    pub history: RwSignal<History<Palette>>,
+    pub drag: RwSignal<Option<Palette>>,
+    pub toast: RwSignal<String>,
+}
+
+impl Studio {
+    pub fn new(initial: Palette) -> Self {
+        Self {
+            history: RwSignal::new(create_history(initial)),
+            drag: RwSignal::new(None),
+            toast: RwSignal::new(String::new()),
+        }
+    }
+
+    pub fn palette_untracked(&self) -> Palette {
+        self.history.get_untracked().present
+    }
+
+    pub fn say(&self, message: impl Into<String>) {
+        self.toast.set(message.into());
+    }
+
+    pub fn commit(&self, next: Palette) {
+        let old = self.history.get_untracked();
+        self.history.set(commit(old, next));
+        self.drag.set(None);
+    }
+
+    /// Begin a drag if none is open, then mutate the draft. `on:input` fires
+    /// many times per drag; only the first one snapshots the pre-drag palette.
+    pub fn set_primitive(&self, key: PrimitiveKey, value: Oklch) {
+        if self.drag.get_untracked().is_none() {
+            self.drag.set(Some(self.palette_untracked()));
+        }
+        let mut draft = self.palette_untracked();
+        draft.set_primitive(key, value);
+        self.history.update(|h| h.present = draft);
+    }
+
+    /// Close a drag into exactly one history entry.
+    pub fn commit_drag(&self) {
+        let Some(base) = self.drag.get_untracked() else {
+            return;
+        };
+        let current = self.palette_untracked();
+        if base == current {
+            self.drag.set(None);
+            return;
+        }
+        let old = self.history.get_untracked();
+        let merged = commit(
+            History {
+                past: old.past,
+                present: base,
+                future: old.future,
+            },
+            current,
+        );
+        self.history.set(merged);
+        self.drag.set(None);
+    }
+
+    pub fn set_semantic(&self, key: SemanticKey, hue: themr_engine::HueKey) {
+        let mut draft = self.palette_untracked();
+        draft.semantic.set(key, hue);
+        self.commit(draft);
+    }
+
+    pub fn set_syntax(&self, key: SyntaxKey, target: SyntaxTarget) {
+        let mut draft = self.palette_untracked();
+        draft.syntax.set(key, target);
+        self.commit(draft);
+    }
+
+    pub fn load_preset(&self, name: &str) {
+        if let Some(p) = preset(name) {
+            self.commit(p);
+            self.say(format!("loaded {name}"));
+        }
+    }
+
+    pub fn do_undo(&self) {
+        let old = self.history.get_untracked();
+        self.history.set(undo(old));
+        self.drag.set(None);
+    }
+
+    pub fn do_redo(&self) {
+        let old = self.history.get_untracked();
+        self.history.set(redo(old));
+        self.drag.set(None);
+    }
+}

@@ -1,0 +1,29 @@
+//! Pure colour engine and token model for themr studio.
+//!
+//! No framework, no network, no globals. `themr-engine` is the contract every
+//! surface (this app, a future CLI) reads; keep it free of UI concerns.
+
+pub mod checks;
+pub mod color;
+pub mod export;
+pub mod history;
+pub mod import;
+pub mod model;
+pub mod native;
+pub mod presets;
+
+pub use checks::{Audit, ContrastCheck, Fix, GamutIssue, apply_fix, audit};
+pub use color::{
+    Oklch, contrast, contrast_hex, delta_e, fit_lightness, format_oklch, hex_to_oklch, hex_to_rgb,
+    in_gamut, max_chroma, oklch_to_hex, oklch_to_linear, oklch_to_rgb, parse_oklch, rgb_to_oklch,
+    wcag_grade,
+};
+pub use export::{TARGETS, Target, filename_for, render_target, target, targets};
+pub use history::{HISTORY_LIMIT, History, can_redo, can_undo, commit, create_history, redo, undo};
+pub use import::{ImportError, import_scheme, palette_from_slots, parse_scheme};
+pub use model::{
+    HueKey, Mode, NeutralKey, Palette, PrimitiveKey, ResolvableKey, SemanticKey, SyntaxKey,
+    SyntaxTarget, TextKey,
+};
+pub use native::{NativeError, from_native_json, is_native_json, to_native_json};
+pub use presets::{DEFAULT_PRESET, all_presets, preset, preset_names};
