@@ -7,6 +7,7 @@ use themr_engine::{Palette, from_native_json, to_native_json};
 
 const INDEX_KEY: &str = "themr.studio.palettes.v1";
 const CURRENT_KEY: &str = "themr.studio.current.v1";
+const CHROME_KEY: &str = "themr.studio.chrome.v1";
 
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok()?
@@ -60,4 +61,18 @@ pub fn restore_current() -> Option<Palette> {
     storage()
         .and_then(|s| s.get_item(CURRENT_KEY).ok().flatten())
         .and_then(|raw| from_native_json(&raw).ok())
+}
+
+/// A UI preference, not palette data: absent means on.
+pub fn chrome_enabled() -> bool {
+    storage()
+        .and_then(|s| s.get_item(CHROME_KEY).ok().flatten())
+        .map(|v| v != "0")
+        .unwrap_or(true)
+}
+
+pub fn set_chrome_enabled(on: bool) {
+    if let Some(s) = storage() {
+        let _ = s.set_item(CHROME_KEY, if on { "1" } else { "0" });
+    }
 }

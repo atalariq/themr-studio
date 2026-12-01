@@ -90,7 +90,7 @@ the exact command or workflow; do not run them.
 
 - Comments say why, in one line, and only when the code cannot.
 - Prefer the standard library and small modules over new dependencies.
-- Keep the workbench chrome visually stable; the palette changes, the tool does
-  not.
+- Layout, type scale and density stay fixed; colour follows the palette when
+  workbench theming is on, with a neutral fallback that is always available.
 - `.agents/skills/` contains third-party Rust/Leptos guidance installed for
   agents. It informs style; it never overrides this file.

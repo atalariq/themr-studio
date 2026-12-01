@@ -12,7 +12,10 @@ pub mod model;
 pub mod native;
 pub mod presets;
 
-pub use checks::{Audit, ContrastCheck, Fix, GamutIssue, apply_fix, audit};
+pub use checks::{
+    Audit, ChromeCheck, ContrastCheck, Fix, GamutIssue, apply_fix, audit, chrome_checks,
+    focus_color,
+};
 pub use color::{
     HexError, Oklch, contrast, contrast_hex, delta_e, fit_lightness, format_oklch, hex_to_oklch,
     hex_to_rgb, in_gamut, max_chroma, oklch_to_hex, oklch_to_linear, oklch_to_rgb, parse_hex,

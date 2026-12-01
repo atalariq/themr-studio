@@ -210,6 +210,51 @@ pub fn audit(p: &Palette) -> Audit {
     }
 }
 
+/// A contrast pair the workbench chrome itself depends on. Unlike a palette
+/// check there is no single-primitive fix: the escape is the neutral chrome.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChromeCheck {
+    pub name: &'static str,
+    pub ratio: f64,
+    pub floor: f64,
+}
+
+impl ChromeCheck {
+    pub fn pass(&self) -> bool {
+        self.ratio >= self.floor
+    }
+}
+
+/// Operability, not compliance: the palette's own audit already reports every
+/// AA miss. These three pairs are the ones that make the chrome unusable, so
+/// only these raise the neutral-chrome warning. `faint` and `accent` are left
+/// out on purpose: faint is decorative, and accent has a documented fallback.
+pub fn chrome_checks(p: &Palette) -> Vec<ChromeCheck> {
+    [
+        ("text/bg", p.text.text, p.neutral.bg, 4.5),
+        ("muted/panel", p.text.muted, p.neutral.bg_dim, 3.0),
+        ("text/panel-2", p.text.text, p.neutral.surface, 4.5),
+    ]
+    .into_iter()
+    .map(|(name, fg, bg, floor)| ChromeCheck {
+        name,
+        ratio: contrast(fg, bg),
+        floor,
+    })
+    .collect()
+}
+
+/// The focus ring is accent only while accent is visible on the surface it
+/// outlines; the text colour is always a readable ring.
+pub fn focus_color(p: &Palette) -> Oklch {
+    let accent = p.semantic_color(SemanticKey::Accent);
+    if contrast(accent, p.neutral.surface) >= 3.0 {
+        accent
+    } else {
+        p.text.text
+    }
+}
+
 /// The fix a check would apply, for tests and for the UI's "apply" button.
 pub fn apply_fix(p: &mut Palette, fix: Fix) {
     match fix {
@@ -238,7 +283,7 @@ pub fn resolvable_role(key: ResolvableKey) -> &'static str {
 mod tests {
     use super::*;
     use crate::color::oklch_to_hex;
-    use crate::presets::preset;
+    use crate::presets::{all_presets, preset};
 
     #[test]
     fn wana_dark_passes_its_text_pairs() {
@@ -247,6 +292,65 @@ mod tests {
         for c in audit.contrast.iter().filter(|c| c.layer == "text") {
             assert!(c.pass(), "{} -> {} at {:.2}", c.name, c.bg_name, c.ratio);
         }
+    }
+
+    #[test]
+    fn wana_dark_keeps_the_chrome_operable() {
+        let p = preset("Wana Dark").unwrap();
+        for c in chrome_checks(&p) {
+            assert!(c.pass(), "{} at {:.2} < {:.1}", c.name, c.ratio, c.floor);
+        }
+    }
+
+    #[test]
+    fn chrome_warnings_are_limited_to_known_presets() {
+        // These schemes ship a surface or muted token that cannot carry
+        // workbench text at an operable ratio; the header offers the neutral
+        // chrome for them. A new name here is a preset worth checking by hand.
+        let known = [
+            "Ayu Light",
+            "Catppuccin Latte",
+            "Everforest Light",
+            "One Dark",
+            "Solarized Dark",
+            "Solarized Light",
+        ];
+        let mut failing: Vec<String> = all_presets()
+            .into_iter()
+            .filter(|p| chrome_checks(p).iter().any(|c| !c.pass()))
+            .map(|p| p.name)
+            .collect();
+        failing.sort();
+        let mut known: Vec<String> = known.iter().map(|s| s.to_string()).collect();
+        known.sort();
+        assert_eq!(failing, known);
+    }
+
+    #[test]
+    fn a_flattened_palette_fails_the_chrome_text_pair() {
+        let mut p = preset("Wana Dark").unwrap();
+        p.neutral.bg = p.text.text;
+        let failed: Vec<&str> = chrome_checks(&p)
+            .into_iter()
+            .filter(|c| !c.pass())
+            .map(|c| c.name)
+            .collect();
+        assert!(failed.contains(&"text/bg"), "{failed:?}");
+    }
+
+    #[test]
+    fn focus_falls_back_when_accent_disappears() {
+        let mut p = preset("Wana Dark").unwrap();
+        let surface = p.neutral.surface;
+        let accent_hue = p.semantic.get(SemanticKey::Accent);
+        p.hues.set(accent_hue, surface);
+        assert_eq!(focus_color(&p), p.text.text);
+    }
+
+    #[test]
+    fn focus_uses_accent_when_it_is_readable() {
+        let p = preset("Wana Dark").unwrap();
+        assert_eq!(focus_color(&p), p.semantic_color(SemanticKey::Accent));
     }
 
     #[test]

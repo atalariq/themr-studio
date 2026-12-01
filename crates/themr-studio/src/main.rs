@@ -1,4 +1,5 @@
 mod app;
+mod chrome;
 mod components;
 mod state;
 mod storage;

@@ -1,12 +1,14 @@
 use leptos::prelude::*;
 use themr_engine::{
-    DEFAULT_PRESET, HueKey, Mode, Palette, PrimitiveKey, SemanticKey, SyntaxKey, SyntaxTarget,
-    TextKey, can_redo, can_undo, filename_for, from_native_json, import_scheme, is_native_json,
+    DEFAULT_PRESET, HueKey, Palette, PrimitiveKey, SemanticKey, SyntaxKey, SyntaxTarget, TextKey,
+    can_redo, can_undo, chrome_checks, filename_for, from_native_json, import_scheme,
+    is_native_json,
     model::{hue_role, neutral_role, semantic_role, syntax_role, text_role},
     preset, preset_names, render_target, targets,
 };
 use wasm_bindgen::JsCast;
 
+use crate::chrome::chrome_vars;
 use crate::components::checks::Checks;
 use crate::components::preview::Preview;
 use crate::components::token_editor::TokenEditor;
@@ -26,6 +28,36 @@ pub fn App() -> impl IntoView {
     let import_text = RwSignal::new(String::new());
     let save_name = RwSignal::new(String::new());
     let saved = RwSignal::new(storage::saved_names());
+    let theme_workbench = RwSignal::new(storage::chrome_enabled());
+
+    let chrome_style = Memo::new(move |_| {
+        if theme_workbench.get() {
+            chrome_vars(&palette.get())
+        } else {
+            String::new()
+        }
+    });
+    // The worst failing pair, so the warning names one number instead of five.
+    let chrome_warn = Memo::new(move |_| {
+        if !theme_workbench.get() {
+            return None;
+        }
+        chrome_checks(&palette.get())
+            .into_iter()
+            .filter(|c| !c.pass())
+            .min_by(|a, b| (a.ratio / a.floor).total_cmp(&(b.ratio / b.floor)))
+    });
+
+    let toggle_chrome = move |_| {
+        let next = !theme_workbench.get_untracked();
+        theme_workbench.set(next);
+        storage::set_chrome_enabled(next);
+    };
+    let use_neutral_chrome = move |_| {
+        theme_workbench.set(false);
+        storage::set_chrome_enabled(false);
+        studio.say("chrome switched to neutral");
+    };
 
     let output = Signal::derive(move || {
         render_target(
@@ -120,283 +152,313 @@ pub fn App() -> impl IntoView {
     };
 
     view! {
-        <header>
-            <strong>"themr studio"</strong>
-            <span class="sub">"oklch → tokens → checks → portable export"</span>
-            <span class="spacer"></span>
-
-            <label class="sub" for="preset">"preset"</label>
-            <select
-                id="preset"
-                prop:value=move || palette.get().name.clone()
-                on:change=load_preset
-            >
-                {preset_names()
-                    .iter()
-                    .map(|name| view! { <option value=*name>{*name}</option> })
-                    .collect_view()}
-            </select>
-
-            <div class="seg">
-                <button
-                    class="btn"
-                    title="Ctrl+Z"
-                    disabled=move || !can_undo(&studio.history.get())
-                    on:click=move |_| studio.do_undo()
-                >"Undo"</button>
-                <button
-                    class="btn"
-                    title="Ctrl+Shift+Z"
-                    disabled=move || !can_redo(&studio.history.get())
-                    on:click=move |_| studio.do_redo()
-                >"Redo"</button>
-            </div>
-            <span class="chip mode" class:light=move || palette.get().mode == Mode::Light>
-                {move || palette.get().mode.as_str()}
-            </span>
-        </header>
-
-        <aside class="rail">
-            <section>
-                <h3>"Neutral"</h3>
-                {themr_engine::model::NeutralKey::ALL
-                    .iter()
-                    .map(|k| {
-                        view! {
-                            <TokenEditor
-                                studio
-                                key=PrimitiveKey::Neutral(*k)
-                                label=k.as_str()
-                                role=neutral_role(*k)
-                            />
-                        }
-                    })
-                    .collect_view()}
-            </section>
-            <section>
-                <h3>"Text"</h3>
-                {TextKey::ALL
-                    .iter()
-                    .map(|k| {
-                        view! {
-                            <TokenEditor
-                                studio
-                                key=PrimitiveKey::Text(*k)
-                                label=k.as_str()
-                                role=text_role(*k)
-                            />
-                        }
-                    })
-                    .collect_view()}
-            </section>
-            <section>
-                <h3>"Hues"</h3>
-                {HueKey::ALL
-                    .iter()
-                    .map(|k| {
-                        view! {
-                            <TokenEditor
-                                studio
-                                key=PrimitiveKey::Hue(*k)
-                                label=k.as_str()
-                                role=hue_role(*k)
-                            />
-                        }
-                    })
-                    .collect_view()}
-            </section>
-        </aside>
-
-        <main>
-            <div class="tabs">
-                <button class:on=move || scene.get() == Scene::App on:click=move |_| scene.set(Scene::App)>"app"</button>
-                <button class:on=move || scene.get() == Scene::Editor on:click=move |_| scene.set(Scene::Editor)>"editor"</button>
-                <button class:on=move || scene.get() == Scene::Terminal on:click=move |_| scene.set(Scene::Terminal)>"terminal"</button>
+        <div class="studio" style=move || chrome_style.get()>
+            <header>
+                <strong>"themr studio"</strong>
+                <span class="sub">"oklch → tokens → checks → portable export"</span>
                 <span class="spacer"></span>
-                <span class="sub">"dE ladder and contrast update as you drag"</span>
-            </div>
-            <div class="stage">
-                <Preview studio scene />
-            </div>
-        </main>
 
-        <aside class="right">
-            <div class="card">
-                <Checks studio />
-            </div>
+                <button
+                    type="button"
+                    class="btn toggle"
+                    aria-pressed=move || theme_workbench.get().to_string()
+                    title="Theme the workbench from the palette"
+                    on:click=toggle_chrome
+                >"theme workbench"</button>
 
-            <div class="card">
-                <h3>"Mapping"</h3>
-                {SemanticKey::ALL
-                    .iter()
-                    .map(|k| {
-                        let key = *k;
-                        view! {
-                            <label class="map">
-                                <span>{key.as_str()}</span>
-                                <select
-                                    prop:value=move || palette.get().semantic.get(key).as_str()
-                                    on:change=move |ev| {
-                                        let v = event_target_value(&ev);
-                                        if let Some(h) = HueKey::ALL.iter().find(|h| h.as_str() == v).copied() {
-                                            studio.set_semantic(key, h);
-                                        }
-                                    }
-                                >
-                                    {HueKey::ALL
-                                        .iter()
-                                        .map(|h| view! { <option value=h.as_str()>{h.as_str()}</option> })
-                                        .collect_view()}
-                                </select>
-                                <span class="hint">{semantic_role(key)}</span>
-                            </label>
-                        }
-                    })
-                    .collect_view()}
+                <label class="sub" for="preset">"preset"</label>
+                <select
+                    id="preset"
+                    prop:value=move || palette.get().name.clone()
+                    on:change=load_preset
+                >
+                    {preset_names()
+                        .iter()
+                        .map(|name| view! { <option value=*name>{*name}</option> })
+                        .collect_view()}
+                </select>
 
-                <details class="syntax">
-                    <summary>{format!("Syntax roles · {}", SyntaxKey::ALL.len())}</summary>
-                    {SyntaxKey::ALL
+                <div class="seg">
+                    <button
+                        class="btn"
+                        title="Ctrl+Z"
+                        disabled=move || !can_undo(&studio.history.get())
+                        on:click=move |_| studio.do_undo()
+                    >"Undo"</button>
+                    <button
+                        class="btn"
+                        title="Ctrl+Shift+Z"
+                        disabled=move || !can_redo(&studio.history.get())
+                        on:click=move |_| studio.do_redo()
+                    >"Redo"</button>
+                </div>
+                <span class="chip mode">
+                    {move || palette.get().mode.as_str()}
+                </span>
+            </header>
+
+            <Show when=move || chrome_warn.get().is_some()>
+                <div class="chrome-warn" role="status">
+                    <span>
+                        {move || {
+                            chrome_warn
+                                .get()
+                                .map(|c| {
+                                    format!(
+                                        "chrome contrast {} {:.2}:1, needs {:.1}:1",
+                                        c.name, c.ratio, c.floor,
+                                    )
+                                })
+                                .unwrap_or_default()
+                        }}
+                    </span>
+                    <button type="button" class="btn" on:click=use_neutral_chrome>
+                        "neutral chrome"
+                    </button>
+                </div>
+            </Show>
+
+            <aside class="rail">
+                <section>
+                    <h3>"Neutral"</h3>
+                    {themr_engine::model::NeutralKey::ALL
+                        .iter()
+                        .map(|k| {
+                            view! {
+                                <TokenEditor
+                                    studio
+                                    key=PrimitiveKey::Neutral(*k)
+                                    label=k.as_str()
+                                    role=neutral_role(*k)
+                                />
+                            }
+                        })
+                        .collect_view()}
+                </section>
+                <section>
+                    <h3>"Text"</h3>
+                    {TextKey::ALL
+                        .iter()
+                        .map(|k| {
+                            view! {
+                                <TokenEditor
+                                    studio
+                                    key=PrimitiveKey::Text(*k)
+                                    label=k.as_str()
+                                    role=text_role(*k)
+                                />
+                            }
+                        })
+                        .collect_view()}
+                </section>
+                <section>
+                    <h3>"Hues"</h3>
+                    {HueKey::ALL
+                        .iter()
+                        .map(|k| {
+                            view! {
+                                <TokenEditor
+                                    studio
+                                    key=PrimitiveKey::Hue(*k)
+                                    label=k.as_str()
+                                    role=hue_role(*k)
+                                />
+                            }
+                        })
+                        .collect_view()}
+                </section>
+            </aside>
+
+            <main>
+                <div class="tabs">
+                    <button class:on=move || scene.get() == Scene::App on:click=move |_| scene.set(Scene::App)>"app"</button>
+                    <button class:on=move || scene.get() == Scene::Editor on:click=move |_| scene.set(Scene::Editor)>"editor"</button>
+                    <button class:on=move || scene.get() == Scene::Terminal on:click=move |_| scene.set(Scene::Terminal)>"terminal"</button>
+                    <span class="spacer"></span>
+                    <span class="sub">"dE ladder and contrast update as you drag"</span>
+                </div>
+                <div class="stage">
+                    <Preview studio scene />
+                </div>
+            </main>
+
+            <aside class="right">
+                <div class="card">
+                    <Checks studio />
+                </div>
+
+                <div class="card">
+                    <h3>"Mapping"</h3>
+                    {SemanticKey::ALL
                         .iter()
                         .map(|k| {
                             let key = *k;
                             view! {
                                 <label class="map">
-                                    <span>{format!("syntax-{}", key.as_str())}</span>
+                                    <span>{key.as_str()}</span>
                                     <select
-                                        prop:value=move || palette.get().syntax.get(key).as_str()
+                                        prop:value=move || palette.get().semantic.get(key).as_str()
                                         on:change=move |ev| {
                                             let v = event_target_value(&ev);
-                                            let target = if let Some(h) = HueKey::ALL
-                                                .iter()
-                                                .find(|h| h.as_str() == v)
-                                                .copied()
-                                            {
-                                                Some(SyntaxTarget::Hue(h))
-                                            } else {
-                                                TextKey::ALL
-                                                    .iter()
-                                                    .find(|t| t.as_str() == v)
-                                                    .copied()
-                                                    .map(SyntaxTarget::Text)
-                                            };
-                                            if let Some(t) = target {
-                                                studio.set_syntax(key, t);
+                                            if let Some(h) = HueKey::ALL.iter().find(|h| h.as_str() == v).copied() {
+                                                studio.set_semantic(key, h);
                                             }
                                         }
                                     >
                                         {HueKey::ALL
                                             .iter()
                                             .map(|h| view! { <option value=h.as_str()>{h.as_str()}</option> })
-                                            .chain(
-                                                TextKey::ALL
-                                                    .iter()
-                                                    .map(|t| view! { <option value=t.as_str()>{t.as_str()}</option> }),
-                                            )
                                             .collect_view()}
                                     </select>
-                                    <span class="hint">{syntax_role(key)}</span>
+                                    <span class="hint">{semantic_role(key)}</span>
                                 </label>
                             }
                         })
                         .collect_view()}
-                </details>
-            </div>
 
-            <div class="card">
-                <h3>"Export"</h3>
-                <select
-                    prop:value=move || target_id.get()
-                    on:change=move |ev| target_id.set(event_target_value(&ev))
-                >
-                    {targets()
-                        .iter()
-                        .map(|t| view! { <option value=t.id>{t.label}</option> })
-                        .collect_view()}
-                </select>
-                <div class="grid2">
-                    <button type="button" class="btn" on:click=copy>"Copy"</button>
-                    <button type="button" class="btn" on:click=download>"Download"</button>
+                    <details class="syntax">
+                        <summary>{format!("Syntax roles · {}", SyntaxKey::ALL.len())}</summary>
+                        {SyntaxKey::ALL
+                            .iter()
+                            .map(|k| {
+                                let key = *k;
+                                view! {
+                                    <label class="map">
+                                        <span>{format!("syntax-{}", key.as_str())}</span>
+                                        <select
+                                            prop:value=move || palette.get().syntax.get(key).as_str()
+                                            on:change=move |ev| {
+                                                let v = event_target_value(&ev);
+                                                let target = if let Some(h) = HueKey::ALL
+                                                    .iter()
+                                                    .find(|h| h.as_str() == v)
+                                                    .copied()
+                                                {
+                                                    Some(SyntaxTarget::Hue(h))
+                                                } else {
+                                                    TextKey::ALL
+                                                        .iter()
+                                                        .find(|t| t.as_str() == v)
+                                                        .copied()
+                                                        .map(SyntaxTarget::Text)
+                                                };
+                                                if let Some(t) = target {
+                                                    studio.set_syntax(key, t);
+                                                }
+                                            }
+                                        >
+                                            {HueKey::ALL
+                                                .iter()
+                                                .map(|h| view! { <option value=h.as_str()>{h.as_str()}</option> })
+                                                .chain(
+                                                    TextKey::ALL
+                                                        .iter()
+                                                        .map(|t| view! { <option value=t.as_str()>{t.as_str()}</option> }),
+                                                )
+                                                .collect_view()}
+                                        </select>
+                                        <span class="hint">{syntax_role(key)}</span>
+                                    </label>
+                                }
+                            })
+                            .collect_view()}
+                    </details>
                 </div>
-                <textarea readonly rows="8" prop:value=move || output.get()></textarea>
-                <label class="sub notes-label" for="notes">"Notes → DESIGN.md / PROMPT.md"</label>
-                <textarea
-                    id="notes"
-                    rows="2"
-                    placeholder="What is decided, what is still open…"
-                    prop:value=move || notes.get()
-                    on:input=move |ev| notes.set(event_target_value(&ev))
-                ></textarea>
-            </div>
 
-            <div class="card">
-                <h3>"Import"</h3>
-                <textarea
-                    rows="4"
-                    placeholder="base00: \"282828\" …"
-                    prop:value=move || import_text.get()
-                    on:input=move |ev| import_text.set(event_target_value(&ev))
-                ></textarea>
-                <p class="sub">"base16/base24 YAML or themr palette JSON v1."</p>
-                <button
-                    class="btn"
-                    disabled=move || import_text.get().trim().is_empty()
-                    on:click=do_import
-                >"Import"</button>
-            </div>
-
-            <div class="card">
-                <h3>"Saved locally"</h3>
-                <div class="save-row">
-                    <input
-                        type="text"
-                        placeholder="palette name…"
-                        prop:value=move || save_name.get()
-                        on:input=move |ev| save_name.set(event_target_value(&ev))
-                    />
-                    <button class="btn" on:click=save_current>"Save"</button>
+                <div class="card">
+                    <h3>"Export"</h3>
+                    <select
+                        prop:value=move || target_id.get()
+                        on:change=move |ev| target_id.set(event_target_value(&ev))
+                    >
+                        {targets()
+                            .iter()
+                            .map(|t| view! { <option value=t.id>{t.label}</option> })
+                            .collect_view()}
+                    </select>
+                    <div class="grid2">
+                        <button type="button" class="btn" on:click=copy>"Copy"</button>
+                        <button type="button" class="btn" on:click=download>"Download"</button>
+                    </div>
+                    <textarea readonly rows="8" prop:value=move || output.get()></textarea>
+                    <label class="sub notes-label" for="notes">"Notes → DESIGN.md / PROMPT.md"</label>
+                    <textarea
+                        id="notes"
+                        rows="2"
+                        placeholder="What is decided, what is still open…"
+                        prop:value=move || notes.get()
+                        on:input=move |ev| notes.set(event_target_value(&ev))
+                    ></textarea>
                 </div>
-                <div class="saved">
-                    {move || {
-                        let names = saved.get();
-                        if names.is_empty() {
-                            view! { <p class="sub">"Nothing saved yet. The working palette is restored on reload."</p> }.into_any()
-                        } else {
-                            view! {
-                                <ul>
-                                    {names.into_iter().map(|name| {
-                                        let load_name = name.clone();
-                                        let del_name = name.clone();
-                                        view! {
-                                            <li>
-                                                <button
-                                                    class="linkish"
-                                                    on:click=move |_| {
-                                                        if let Some(p) = storage::load(&load_name) {
-                                                            studio.commit(p);
-                                                            studio.say(format!("loaded {load_name}"));
+
+                <div class="card">
+                    <h3>"Import"</h3>
+                    <textarea
+                        rows="4"
+                        placeholder="base00: \"282828\" …"
+                        prop:value=move || import_text.get()
+                        on:input=move |ev| import_text.set(event_target_value(&ev))
+                    ></textarea>
+                    <p class="sub">"base16/base24 YAML or themr palette JSON v1."</p>
+                    <button
+                        class="btn"
+                        disabled=move || import_text.get().trim().is_empty()
+                        on:click=do_import
+                    >"Import"</button>
+                </div>
+
+                <div class="card">
+                    <h3>"Saved locally"</h3>
+                    <div class="save-row">
+                        <input
+                            type="text"
+                            placeholder="palette name…"
+                            prop:value=move || save_name.get()
+                            on:input=move |ev| save_name.set(event_target_value(&ev))
+                        />
+                        <button class="btn" on:click=save_current>"Save"</button>
+                    </div>
+                    <div class="saved">
+                        {move || {
+                            let names = saved.get();
+                            if names.is_empty() {
+                                view! { <p class="sub">"Nothing saved yet. The working palette is restored on reload."</p> }.into_any()
+                            } else {
+                                view! {
+                                    <ul>
+                                        {names.into_iter().map(|name| {
+                                            let load_name = name.clone();
+                                            let del_name = name.clone();
+                                            view! {
+                                                <li>
+                                                    <button
+                                                        class="linkish"
+                                                        on:click=move |_| {
+                                                            if let Some(p) = storage::load(&load_name) {
+                                                                studio.commit(p);
+                                                                studio.say(format!("loaded {load_name}"));
+                                                            }
                                                         }
-                                                    }
-                                                >{name}</button>
-                                                <button
-                                                    class="del"
-                                                    title="delete"
-                                                    on:click=move |_| {
-                                                        storage::delete(&del_name);
-                                                        saved.set(storage::saved_names());
-                                                        studio.say(format!("deleted {del_name}"));
-                                                    }
-                                                >"×"</button>
-                                            </li>
-                                        }
-                                    }).collect_view()}
-                                </ul>
-                            }.into_any()
-                        }
-                    }}
+                                                    >{name}</button>
+                                                    <button
+                                                        class="del"
+                                                        title="delete"
+                                                        on:click=move |_| {
+                                                            storage::delete(&del_name);
+                                                            saved.set(storage::saved_names());
+                                                            studio.say(format!("deleted {del_name}"));
+                                                        }
+                                                    >"×"</button>
+                                                </li>
+                                            }
+                                        }).collect_view()}
+                                    </ul>
+                                }.into_any()
+                            }
+                        }}
+                    </div>
                 </div>
-            </div>
-        </aside>
+            </aside>
 
             <Show when=move || !studio.toast.get().is_empty()>
                 <div class="toast" role="status" aria-live="polite">
@@ -404,6 +466,7 @@ pub fn App() -> impl IntoView {
                     <button type="button" class="toast-x" on:click=move |_| studio.toast.set(String::new())>"×"</button>
                 </div>
             </Show>
+        </div>
     }
 }
 
