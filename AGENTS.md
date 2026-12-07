@@ -77,8 +77,11 @@ export, real editor theme exports, accessibility pass. Do not start post-MVP
 work (MCP server, CLI, accounts, AI generation, typography tokens) without the
 owner changing the PRD.
 
-Keep changes inside the named scope. Do not delete files you did not create
-unless the task explicitly says to.
+Keep changes inside the named scope. An owner-approved brief that names this
+checkout, base, local branch, write paths and acceptance covers checks, fixes,
+signed commits and a verified local fast-forward. On overlap, divergence or
+changed scope, leave the candidate for review. Do not delete files you did not
+create unless the task explicitly says to.
 
 ## Owner-only actions
 
