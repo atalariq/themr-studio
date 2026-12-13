@@ -2,6 +2,7 @@ use leptos::prelude::*;
 use themr_engine::export::base16::ansi_hex;
 use themr_engine::{Palette, SemanticKey, SyntaxKey, oklch_to_hex};
 
+use crate::components::icon::Icon;
 use crate::components::typography::TypeSpecimen;
 use crate::state::{Scene, Studio};
 
@@ -88,21 +89,15 @@ fn app_scene() -> AnyView {
     .into_any()
 }
 
-fn editor_scene(flavor: RwSignal<&'static str>) -> AnyView {
+fn editor_scene() -> AnyView {
     view! {
         <div class="editor-scene">
             <div class="editor-bar">
-                <button class="ed-tab" class:on=move || flavor.get() == "treesitter" on:click=move |_| flavor.set("treesitter")>"Neovim"</button>
-                <button class="ed-tab" class:on=move || flavor.get() == "lsp" on:click=move |_| flavor.set("lsp")>"VS Code"</button>
-                <button class="ed-tab" class:on=move || flavor.get() == "zed" on:click=move |_| flavor.set("zed")>"Zed"</button>
+                <span class="ed-tab on">"palette.rs"</span>
+                <span class="ed-tab">"tokens.css"</span>
+                <span class="ed-tab">"theme.toml"</span>
                 <span class="spacer"></span>
-                <span class="ed-note">
-                    {move || match flavor.get() {
-                        "lsp" => "LSP semantic: type, method, property, parameter",
-                        "zed" => "treesitter + LSP, fallback chain",
-                        _ => "treesitter: macro, keyword, type, method",
-                    }}
-                </span>
+                <span class="ed-note">"syntax roles · treesitter"</span>
             </div>
             <div class="editor-body">
                 <pre><code>
@@ -348,31 +343,97 @@ fn mobile_scene() -> AnyView {
 fn docs_scene() -> AnyView {
     view! {
         <div class="docs-scene">
-            <article class="docs-article">
-                <p class="eyebrow">"Guide · 6 min read"</p>
-                <h1>"Contrast without guesswork"</h1>
-                <p class="docs-lede">
-                    "Every pair in a theme is a number you can check before you ship it. This page is long-form body copy at reading weight, with a code block and one clearly marked ad slot."
-                </p>
-                <p>
-                    "A palette is only portable when the same semantic token resolves to a colour that still reads on the surfaces it lands on. Measure the ratio, keep the hue, and move lightness until the pair clears its floor."
-                </p>
-                <h2>"The floor is a number"</h2>
-                <p>
-                    "Body text needs 4.5:1. Large text needs 3:1. Anything below that is a bug in the mapping, not a taste decision, and the fix belongs in the primitive whose lightness feeds the token."
-                </p>
-                <pre class="docs-code"><code>
-                    <div class="cline"><span class="c">"// fit lightness, keep chroma and hue"</span></div>
-                    <div class="cline"><span class="kw">"let "</span><span class="var">"fixed"</span><span class="op">" = "</span><span class="fn">"fit_lightness"</span><span class="punc">"("</span><span class="var">"fg"</span><span class="punc">", "</span><span class="var">"bg"</span><span class="punc">", "</span><span class="num">"4.5"</span><span class="punc">");"</span></div>
-                </code></pre>
-                <aside class="ad-slot" aria-label="Advertisement">
-                    <span class="ad-label">"Advertisement"</span>
-                    <p>"Sponsor slot · 468 × 60 · never mixed into article copy"</p>
+            <div class="docs-layout">
+                <aside class="docs-toc" aria-label="Documentation sections">
+                    <p class="eyebrow">"Documentation"</p>
+                    <span class="on">"Getting started"</span>
+                    <span>"The token model"</span>
+                    <span>"Contrast"</span>
+                    <span>"Examples"</span>
+                    <span>"FAQ"</span>
                 </aside>
-                <p class="docs-muted">
-                    "Muted copy like this carries the caveats: measured against the page background, re-checked after every preset load, and reported as a ratio with a one-click fix."
-                </p>
-            </article>
+                <article class="docs-article" data-token="bg">
+                    <p class="eyebrow">"Guide · 12 min read"</p>
+                    <h1 data-token="text">"Build a theme you can defend"</h1>
+                    <p class="docs-lede" data-token="muted">
+                        "A palette is not a mood board. It is a set of decisions with numbers
+                         behind them. This guide walks the loop: choose a starting point, edit
+                         the primitives, check the pairs, preview the result, and export a file
+                         another tool can actually read."
+                    </p>
+                    <div class="docs-callout" data-token="accent">
+                        <Icon name="info"/>
+                        <p>"Every claim in this guide is measured against the palette you
+                         are editing right now."</p>
+                    </div>
+
+                    <h2>"Start from a decision"</h2>
+                    <p data-token="text">
+                        "Pick a preset because it is close to the character you want, not
+                         because it is finished. A preset is a reading of an existing scheme
+                         on this token model; the numbers still have to clear the floor."
+                    </p>
+                    <p>
+                        "Three layers keep the system portable: primitives are the colours
+                         you edit, semantic tokens name their job, and syntax roles map them
+                         onto code. Change a primitive once and every layer follows."
+                    </p>
+                    <table class="docs-table">
+                        <thead><tr><th>"Layer"</th><th>"What you edit"</th><th>"What it feeds"</th></tr></thead>
+                        <tbody>
+                            <tr><td>"Primitives"</td><td>"Neutral, text and hue ramps"</td><td>"Every semantic and syntax role"</td></tr>
+                            <tr><td>"Semantic"</td><td>"Accent, success, warning, error, info"</td><td>"UI meaning and status"</td></tr>
+                            <tr><td>"Syntax"</td><td>"16 treesitter/LSP roles"</td><td>"Editor and code samples"</td></tr>
+                        </tbody>
+                    </table>
+
+                    <h3>"The three layers"</h3>
+                    <pre class="docs-code" data-token="surface"><code>
+                        <div class="cline"><span class="c">"// one source, three projections"</span></div>
+                        <div class="cline"><span class="kw">"let "</span><span class="var">"accent"</span><span class="op">" = "</span><span class="fn">"hues.green"</span><span class="punc">";"</span></div>
+                        <div class="cline"><span class="kw">"let "</span><span class="var">"link"</span><span class="op">" = "</span><span class="fn">"semantic.accent"</span><span class="punc">";"</span></div>
+                        <div class="cline"><span class="kw">"let "</span><span class="var">"keyword"</span><span class="op">" = "</span><span class="fn">"syntax.keyword"</span><span class="punc">";"</span></div>
+                    </code></pre>
+
+                    <h2>"Check the numbers"</h2>
+                    <p data-token="text">
+                        "Body text needs 4.5:1. Large text and UI boundaries need 3:1.
+                         Anything below the floor is a bug in the mapping, not a taste
+                         decision. The fix belongs in the primitive whose lightness feeds
+                         the token, so the whole system moves together."
+                    </p>
+                    <div class="docs-callout warn" data-token="warn">
+                        <Icon name="alert"/>
+                        <p>"A warning must say what to do next. This one names the pair, the
+                         measured ratio and the floor; the check panel adds the one-click fix."</p>
+                    </div>
+                    <blockquote class="docs-quote" data-token="border">
+                        "If a colour cannot establish hierarchy, communicate state, or encode
+                         meaning, it does not belong in the system."
+                    </blockquote>
+
+                    <h2>"Preview before you ship"</h2>
+                    <p data-token="text">
+                        "A theme that passes every check can still fail in a real screen:
+                         dense tables, long-form copy, mobile navigation and a chart with
+                         five series all stress different tokens. The preview scenes exist
+                         to catch that before a user does."
+                    </p>
+                    <p>
+                        "Export the lossless native JSON if you want to keep every mapping.
+                         Use base16/base24 for terminals, CSS for a site, and DESIGN.md or
+                         PROMPT.md when the next person is a designer or an agent."
+                    </p>
+                    <aside class="ad-slot" aria-label="Advertisement">
+                        <span class="ad-label">"Advertisement"</span>
+                        <p>"Sponsor slot · 468 × 60 · never mixed into article copy"</p>
+                    </aside>
+                    <div class="docs-footer" data-token="muted">
+                        <Icon name="arrow-right"/>
+                        <span>"Next: export the system and hand it off."</span>
+                    </div>
+                </article>
+            </div>
         </div>
     }
     .into_any()
@@ -397,19 +458,123 @@ fn type_scene(studio: Studio) -> AnyView {
     .into_any()
 }
 
+fn components_scene() -> AnyView {
+    view! {
+        <div class="components-scene">
+            <div class="comp-head">
+                <p class="eyebrow">"Foundations · Components"</p>
+                <h2>"Components and states"</h2>
+                <p class="lede">
+                    "A palette is only proven when real controls use it: default, hover,
+                     focus, active and disabled, with status that never relies on colour alone."
+                </p>
+            </div>
+
+            <section class="comp-section" data-token="surface">
+                <h3>"Buttons"</h3>
+                <div class="comp-row">
+                    <button class="comp-btn primary" data-token="accent"><Icon name="sparkles"/>"Primary"</button>
+                    <button class="comp-btn"><Icon name="copy"/>"Secondary"</button>
+                    <button class="comp-btn ghost">"Ghost"</button>
+                    <button class="comp-btn danger" data-token="err"><Icon name="alert"/>"Delete"</button>
+                    <button class="comp-btn" disabled>"Disabled"</button>
+                </div>
+                <div class="comp-states">
+                    <div class="comp-state"><span>"Default"</span><button class="comp-btn primary">"Save"</button></div>
+                    <div class="comp-state is-hover"><span>"Hover"</span><button class="comp-btn primary">"Save"</button></div>
+                    <div class="comp-state is-focus"><span>"Focus"</span><button class="comp-btn primary">"Save"</button></div>
+                    <div class="comp-state is-active"><span>"Active"</span><button class="comp-btn primary">"Save"</button></div>
+                    <div class="comp-state is-disabled"><span>"Disabled"</span><button class="comp-btn primary">"Save"</button></div>
+                </div>
+            </section>
+
+            <section class="comp-section">
+                <h3>"Inputs"</h3>
+                <div class="comp-inputs">
+                    <label class="comp-field">
+                        <span>"Search"</span>
+                        <input class="comp-input" type="search" placeholder="Search tokens…" data-token="surface"/>
+                    </label>
+                    <label class="comp-field">
+                        <span>"Preset"</span>
+                        <select class="comp-input">
+                            <option>"Wana Dark"</option>
+                            <option>"Nord"</option>
+                            <option>"Solarized Light"</option>
+                        </select>
+                    </label>
+                    <label class="comp-check"><input type="checkbox" checked/>"Remember this palette"</label>
+                    <label class="comp-check"><input type="radio" name="mode" checked/>"Dark"</label>
+                    <button class="comp-toggle" aria-pressed="true"><span></span>"Workbench theme"</button>
+                </div>
+            </section>
+
+            <section class="comp-section">
+                <h3>"Feedback"</h3>
+                <div class="comp-feedback">
+                    <div class="comp-alert ok" data-token="ok"><Icon name="check"/><span>"Saved. 14 tokens updated."</span></div>
+                    <div class="comp-alert warn" data-token="warn"><Icon name="alert"/><span>"Contrast is 4.2:1, below the 4.5 floor."</span></div>
+                    <div class="comp-alert err" data-token="err"><Icon name="x"/><span>"Gamut clipped. Clamp chroma to 0.118."</span></div>
+                    <div class="comp-alert info" data-token="info"><Icon name="info"/><span>"Native JSON keeps every mapping."</span></div>
+                </div>
+                <div class="comp-row">
+                    <span class="comp-pill ok" data-token="ok">"Live"</span>
+                    <span class="comp-pill warn" data-token="warn">"Review"</span>
+                    <span class="comp-pill err" data-token="err">"Failed"</span>
+                    <span class="comp-pill info" data-token="info">"Draft"</span>
+                </div>
+            </section>
+
+            <section class="comp-section">
+                <h3>"Navigation and data"</h3>
+                <div class="comp-tabs" role="tablist" aria-label="Example sections">
+                    <button class="on" role="tab" aria-selected="true">"Overview"</button>
+                    <button role="tab" aria-selected="false">"Checks"</button>
+                    <button role="tab" aria-selected="false">"Exports"</button>
+                </div>
+                <table class="comp-table">
+                    <thead><tr><th>"Palette"</th><th>"Mode"</th><th>"Status"</th><th>"Updated"</th></tr></thead>
+                    <tbody>
+                        <tr><td>"wana"</td><td>"dark"</td><td><span class="comp-pill ok" data-token="ok">"live"</span></td><td>"2 days ago"</td></tr>
+                        <tr><td>"flexoki-port"</td><td>"light"</td><td><span class="comp-pill info" data-token="info">"draft"</span></td><td>"5 days ago"</td></tr>
+                        <tr><td>"gruvbox-remap"</td><td>"dark"</td><td><span class="comp-pill warn" data-token="warn">"review"</span></td><td>"1 week ago"</td></tr>
+                        <tr><td>"everforest-ci"</td><td>"light"</td><td><span class="comp-pill err" data-token="err">"failed"</span></td><td>"1 week ago"</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section class="comp-section">
+                <h3>"Overlays"</h3>
+                <div class="comp-overlays">
+                    <div class="comp-modal" data-token="surface">
+                        <h4>"Delete palette?"</h4>
+                        <p>"This removes the saved copy from this browser. Export native JSON first if you need it."</p>
+                        <div class="comp-row">
+                            <button class="comp-btn ghost">"Cancel"</button>
+                            <button class="comp-btn danger" data-token="err">"Delete"</button>
+                        </div>
+                    </div>
+                    <div class="comp-toast" data-token="ok"><Icon name="check"/><span>"base24 copied"</span></div>
+                </div>
+            </section>
+        </div>
+    }
+    .into_any()
+}
+
 #[component]
 pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
     let vars = Memo::new(move |_| scene_vars(&studio.history.get().present));
     let ansi = Memo::new(move |_| ansi_hex(&studio.history.get().present));
-    let flavor = RwSignal::new("treesitter");
 
     view! {
         <div class="scene" style=move || vars.get()>
             {move || match scene.get() {
                 Scene::App => app_scene(),
-                Scene::Editor => editor_scene(flavor),
+                Scene::Editor => editor_scene(),
                 Scene::Terminal => terminal_scene(ansi),
                 Scene::Type => type_scene(studio),
+                Scene::Components => components_scene(),
                 Scene::Landing => landing_scene(),
                 Scene::Dashboard => dashboard_scene(ansi),
                 Scene::Mobile => mobile_scene(),
