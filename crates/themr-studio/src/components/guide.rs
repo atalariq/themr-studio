@@ -139,7 +139,7 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
                                 <div class="foundation-card">
                                     <Icon name="type"/>
                                     <h4>"Typography"</h4>
-                                    <p>"Two typefaces, 3–4 weights, a scale, line heights and a measure. Open Settings to explore pairings; every preview and export reads the same values."</p>
+                                    <p>"Two typefaces, 3–4 weights, a scale, line heights and a measure. Open the Type scene to explore pairings; every preview and export reads the same values."</p>
                                 </div>
                                 <div class="foundation-card">
                                     <Icon name="spacing"/>
@@ -242,7 +242,7 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
                             </div>
                             <div class="guide-callout">
                                 <Icon name="settings"/>
-                                <p>"Settings (the gear in the header) holds the workbench theme and the typography controls. Type is part of the palette, so Ctrl+Z restores it."</p>
+                                <p>"Settings (the gear) holds the workbench theme. Typography lives in the Type scene; type is part of the palette, so Ctrl+Z restores it."</p>
                             </div>
                         </section>
 

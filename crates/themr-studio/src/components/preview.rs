@@ -3,7 +3,7 @@ use themr_engine::export::base16::ansi_hex;
 use themr_engine::{Palette, SemanticKey, SyntaxKey, oklch_to_hex};
 
 use crate::components::icon::Icon;
-use crate::components::typography::TypeSpecimen;
+use crate::components::settings::TypographyPanel;
 use crate::state::{Scene, Studio};
 
 fn scene_vars(p: &Palette) -> String {
@@ -446,13 +446,11 @@ fn type_scene(studio: Studio) -> AnyView {
                 <p class="eyebrow">"Foundations · Typography"</p>
                 <h2>"The type system"</h2>
                 <p class="lede">
-                    "Two typefaces, one scale. Change the pairing or the ratio in Settings;
+                    "Two typefaces, one scale. Change the pairing or the ratio below;
                      every preview and every export reads the same values."
                 </p>
             </div>
-            {move || {
-                view! { <TypeSpecimen foundations=studio.history.get().present.foundations.clone()/> }
-            }}
+            <TypographyPanel studio/>
         </div>
     }
     .into_any()

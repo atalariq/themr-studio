@@ -47,7 +47,6 @@ pub fn Settings(
     theme_workbench: RwSignal<bool>,
 ) -> impl IntoView {
     let dialog = NodeRef::<leptos::html::Dialog>::new();
-    let typography = Memo::new(move |_| studio.history.get().present.foundations.typography);
     let foundations = Memo::new(move |_| studio.history.get().present.foundations.clone());
 
     Effect::new(move |_| {
@@ -69,13 +68,11 @@ pub fn Settings(
             open.set(false);
         }
     };
-    let set = move |next: Typography, commit: bool| studio.set_typography(next, commit);
     let toggle_theme = move |_| {
         let next = !theme_workbench.get_untracked();
         theme_workbench.set(next);
         storage::set_chrome_enabled(next);
     };
-    let reset_type = move |_| set(Typography::default(), true);
 
     view! {
         <dialog
@@ -88,8 +85,8 @@ pub fn Settings(
             <div class="settings-shell">
                 <header class="settings-top">
                     <div>
-                        <p class="eyebrow">"Settings · palette data"</p>
-                        <h2 id="settings-title">"Foundations"</h2>
+                        <p class="eyebrow">"Settings · local"</p>
+                        <h2 id="settings-title">"Settings"</h2>
                     </div>
                     <button type="button" class="btn" on:click=close>
                         <Icon name="x"/>
@@ -118,7 +115,64 @@ pub fn Settings(
                         </div>
                     </section>
 
+
+
                     <section class="settings-section">
+                        <div class="settings-head">
+                            <div>
+                                <h3>"Spacing and motion"</h3>
+                                <p>
+                                    "The scale already travels in the native palette and the
+                                     CSS export. Controls for editing it come with the preview pass."
+                                </p>
+                            </div>
+                        </div>
+                        <div class="settings-values">
+                            <div>
+                                <span>"Spacing ramp"</span>
+                                <code>
+                                    {move || {
+                                        foundations
+                                            .get()
+                                            .spacing
+                                            .steps
+                                            .iter()
+                                            .map(|v| format!("{v:.0}px"))
+                                            .collect::<Vec<_>>()
+                                            .join(" · ")
+                                    }}
+                                </code>
+                            </div>
+                            <div>
+                                <span>"Motion"</span>
+                                <code>
+                                    {move || {
+                                        let motion = foundations.get().motion;
+                                        format!(
+                                            "{}ms fast · {}ms base · {}",
+                                            motion.fast_ms, motion.base_ms, motion.easing,
+                                        )
+                                    }}
+                                </code>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </dialog>
+    }
+}
+
+#[component]
+pub fn TypographyPanel(studio: Studio) -> impl IntoView {
+    let typography = Memo::new(move |_| studio.history.get().present.foundations.typography);
+    let foundations = Memo::new(move |_| studio.history.get().present.foundations.clone());
+    let set = move |next: Typography, commit: bool| studio.set_typography(next, commit);
+    let reset_type = move |_| set(Typography::default(), true);
+
+    view! {
+        <section class="settings-section type-panel">
+
                         <div class="settings-head">
                             <div>
                                 <h3>"Typography"</h3>
@@ -300,50 +354,7 @@ pub fn Settings(
                                 view! { <TypeSpecimen foundations=foundations.get()/> }
                             }}
                         </div>
-                    </section>
 
-                    <section class="settings-section">
-                        <div class="settings-head">
-                            <div>
-                                <h3>"Spacing and motion"</h3>
-                                <p>
-                                    "The scale already travels in the native palette and the
-                                     CSS export. Controls for editing it come with the preview pass."
-                                </p>
-                            </div>
-                        </div>
-                        <div class="settings-values">
-                            <div>
-                                <span>"Spacing ramp"</span>
-                                <code>
-                                    {move || {
-                                        foundations
-                                            .get()
-                                            .spacing
-                                            .steps
-                                            .iter()
-                                            .map(|v| format!("{v:.0}px"))
-                                            .collect::<Vec<_>>()
-                                            .join(" · ")
-                                    }}
-                                </code>
-                            </div>
-                            <div>
-                                <span>"Motion"</span>
-                                <code>
-                                    {move || {
-                                        let motion = foundations.get().motion;
-                                        format!(
-                                            "{}ms fast · {}ms base · {}",
-                                            motion.fast_ms, motion.base_ms, motion.easing,
-                                        )
-                                    }}
-                                </code>
-                            </div>
-                        </div>
-                    </section>
-                </div>
-            </div>
-        </dialog>
+        </section>
     }
 }

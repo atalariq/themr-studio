@@ -950,10 +950,10 @@ details.syntax summary { cursor: pointer; color: var(--ui-muted); font: 600 10.5
 }
 
 /* ── Review revisions: larger sheets, collapsible tokens, cleaner header ── */
-.guide-dialog { width: min(1320px, 96vw); max-height: 94vh; }
-.guide-shell { max-height: 94vh; }
-.settings-dialog { width: min(1180px, 96vw); max-height: 94vh; }
-.settings-shell { max-height: 94vh; }
+.guide-dialog { width: min(1120px, 95vw); max-height: 92vh; }
+.guide-shell { max-height: 92vh; }
+.settings-dialog { width: min(900px, 95vw); max-height: 92vh; }
+.settings-shell { max-height: 92vh; }
 
 .rail-tools {
   position: sticky;
@@ -1006,3 +1006,8 @@ details.syntax summary { cursor: pointer; color: var(--ui-muted); font: 600 10.5
 .tok-caret .icon { width: 14px; height: 14px; transition: transform .15s ease; }
 .tok.closed .tok-caret .icon { transform: rotate(-90deg); }
 .tok.closed { padding-bottom: 6px; }
+
+/* Typography lives in the Type scene, not in Settings. */
+.type-panel { padding: 0 0 16px; border-bottom: 1px solid var(--border); }
+.type-panel .settings-head h3 { font-size: var(--step-1); }
+.type-panel .settings-specimen { margin-top: 16px; }
