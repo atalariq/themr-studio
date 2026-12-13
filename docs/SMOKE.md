@@ -48,6 +48,9 @@ saved palettes, and it closes its browser session and server on exit.
 | unnamed controls | Every button, select, input, textarea, link and tab has an accessible name |
 | axe, other rules | axe-core finds nothing outside the colour-contrast rule |
 | axe, contrast (data) | Printed, not failed: the count of contrast findings |
+| settings opens | The Settings dialog is modal |
+| tab stays inside | Tab does not walk out of the dialog |
+| escape restores focus | Escape closes it and focus returns to the button that opened it |
 | caret still under reduce | Nothing animates when the reader asks for no motion |
 | caret animates normally | The motion returns when they do not |
 

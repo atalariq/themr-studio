@@ -163,6 +163,19 @@ d = json.load(open(sys.argv[1]))
 print(sum(1 for v in d["data"]["violations"] if v["id"] == "color-contrast"))
 ' "$AXE" 2>/dev/null || echo '?')"
 
+printf '\ndialogs\n'
+js '(() => { [...document.querySelectorAll("dialog[open]")].forEach(d => d.close()); const b = [...document.querySelectorAll("button")].find(x => x.textContent.trim() === "Settings"); b.focus(); b.click(); return "opened"; })()' >/dev/null
+sleep 1
+check "settings opens" "true" \
+    "$(js '(() => document.querySelector("dialog[open]") ? "true" : "false")()')"
+agent-browser --session "$SESSION" press Tab >/dev/null 2>&1
+check "tab stays inside" "true" \
+    "$(js '(() => { const d = document.querySelector("dialog[open]"); return d && d.contains(document.activeElement) ? "true" : "false"; })()')"
+agent-browser --session "$SESSION" press Escape >/dev/null 2>&1
+sleep 1
+check "escape restores focus" "true" \
+    "$(js '(() => { const closed = !document.querySelector("dialog[open]"); const back = (document.activeElement.textContent || "").trim() === "Settings"; return closed && back ? "true" : "false"; })()')"
+
 printf '\nreduced motion\n'
 agent-browser --session "$SESSION" set media dark reduced-motion >/dev/null 2>&1
 check "caret still under reduce" "false" \
