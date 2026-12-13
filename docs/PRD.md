@@ -55,7 +55,7 @@ palette staying the source of truth across all of it.
 | Stack | Rust Cargo workspace: `themr-engine` (pure), `themr-studio` (Leptos 0.8 CSR + Trunk), `themr-cli` (CLI + stdio MCP) |
 | Colour engine | OKLCH conversions, WCAG, dE, gamut, `max_chroma`, `fit_lightness`; 106 engine tests |
 | Token model | 5 neutral + 3 text + 9 hue primitives; 5 semantic + **16 syntax roles** (treesitter/LSP taxonomy with fallback chain) as mappings |
-| Foundations | Typography (two faces, weights, scale, leading, measure), spacing ramp and motion; native, CSS, DESIGN.md and PROMPT.md carry them; terminal targets ignore them |
+| Foundations | Editable typography (two faces, weights, scale, leading, measure), plus read-only spacing and motion in Settings. Native JSON, CSS, DESIGN.md and PROMPT.md include all three; terminal exports omit them. |
 | Type workspace | Header trigger between preset and Settings: pairings, face inputs, scale, leading, measure, weights, live specimen |
 | Slot map | Optional per-palette `slot_map` + `passthrough`; an imported Wana base24 exports byte-identically. Generic palettes keep the derived slots |
 | Templates | **26 presets**: 6 hand-tuned, 2 Wana slot tables, 18 from tinted-theming at a pinned commit; provenance in `LICENSES.md` |
@@ -101,7 +101,6 @@ CSS 9.3 KiB, HTML 0.7 KiB).
 
 - Remote MCP or a hosted connector (the local stdio MCP and CLI shipped in v0.4).
 - Accounts, cloud sync, marketplace, plugin system.
-- Typography/spacing tokens.
 - AI palette generation — the human decides; the tool verifies.
 
 ## 5. Architecture
