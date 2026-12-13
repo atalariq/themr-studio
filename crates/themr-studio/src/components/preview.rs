@@ -563,7 +563,7 @@ fn components_scene(studio: Studio) -> AnyView {
                     <button class:on=move || tab.get() == "Checks" role="tab" aria-selected=move || (tab.get() == "Checks").to_string() on:click=move |_| tab.set("Checks")>"Checks"</button>
                     <button class:on=move || tab.get() == "Exports" role="tab" aria-selected=move || (tab.get() == "Exports").to_string() on:click=move |_| tab.set("Exports")>"Exports"</button>
                 </div>
-                <p class="comp-tab-panel">{move || match tab.get() { "Checks" => "12 checks, 0 failures", "Exports" => "11 targets ready", _ => "4 palettes, 0 failures" }}</p>
+                <p class="comp-tab-panel">{move || match tab.get() { "Checks" => "12 checks, 0 failures", "Exports" => "14 targets ready", _ => "4 palettes, 0 failures" }}</p>
                 <table class="comp-table">
                     <thead><tr><th>"Palette"</th><th>"Mode"</th><th>"Status"</th><th>"Updated"</th></tr></thead>
                     <tbody>

@@ -129,13 +129,9 @@ pub fn kitty_conf(p: &Palette) -> String {
             .map(|(_, value)| value.clone())
             .unwrap_or_default()
     };
-    let order = [
-        "base01", "base08", "base0B", "base0A", "base0D", "base0E", "base0C", "base05", "base03",
-        "base12", "base14", "base13", "base16", "base17", "base15", "base07",
-    ];
     let mut colors = String::new();
-    for (i, slot) in order.iter().enumerate() {
-        colors.push_str(&format!("color{i}  #{}\n", get(slot)));
+    for (i, hex) in ansi_hexes(p).iter().enumerate() {
+        colors.push_str(&format!("color{i}  #{hex}\n"));
     }
     format!(
         "# {} — kitty\nforeground            #{}\nbackground            #{}\ncursor                #{}\ncursor_text_color     #{}\nselection_foreground  #{}\nselection_background  #{}\n\n{colors}",
@@ -146,6 +142,162 @@ pub fn kitty_conf(p: &Palette) -> String {
         get("base00"),
         get("base05"),
         get("base02"),
+    )
+}
+
+/// A terminal takes one family, not a CSS stack: pick the first concrete name
+/// and keep the rest as a comment so the order still means something.
+fn mono_family(p: &Palette) -> (String, String) {
+    const GENERIC: [&str; 7] = [
+        "ui-monospace",
+        "ui-sans-serif",
+        "system-ui",
+        "-apple-system",
+        "monospace",
+        "sans-serif",
+        "serif",
+    ];
+    let families: Vec<&str> = p
+        .foundations
+        .typography
+        .mono
+        .split(',')
+        .map(|f| f.trim().trim_matches('"'))
+        .filter(|f| !f.is_empty())
+        .collect();
+    let chosen = families
+        .iter()
+        .find(|f| !GENERIC.contains(&f.to_lowercase().as_str()))
+        .copied()
+        .unwrap_or("monospace");
+    let others: Vec<&str> = families.iter().copied().filter(|f| *f != chosen).collect();
+    (chosen.to_string(), others.join(", "))
+}
+
+fn font_size(p: &Palette) -> String {
+    let size = p.foundations.typography.base_size;
+    if (size - size.round()).abs() < f64::EPSILON {
+        format!("{size:.0}")
+    } else {
+        format!("{size}")
+    }
+}
+
+/// The sixteen ANSI colours in the order kitty uses: 0-7 normal, 8-15 bright.
+const ANSI_ORDER: [&str; 16] = [
+    "base01", "base08", "base0B", "base0A", "base0D", "base0E", "base0C", "base05", "base03",
+    "base12", "base14", "base13", "base16", "base17", "base15", "base07",
+];
+
+const ANSI_NAMES: [&str; 8] = [
+    "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+];
+
+fn ansi_hexes(p: &Palette) -> Vec<String> {
+    let slots = base24_slots(p);
+    ANSI_ORDER
+        .iter()
+        .map(|key| {
+            slots
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value.clone())
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
+fn slot_hex(p: &Palette, key: &str) -> String {
+    base24_slots(p)
+        .iter()
+        .find(|(name, _)| *name == key)
+        .map(|(_, value)| value.clone())
+        .unwrap_or_default()
+}
+
+/// alacritty 0.13+ TOML. Fonts sit in the same file, so the palette's monospace
+/// face and base size travel with the colours.
+pub fn alacritty_toml(p: &Palette) -> String {
+    let hexes = ansi_hexes(p);
+    let (family, others) = mono_family(p);
+    let mut normal = String::new();
+    let mut bright = String::new();
+    for (i, name) in ANSI_NAMES.iter().enumerate() {
+        normal.push_str(&format!("{name} = \"#{}\"\n", hexes[i]));
+        bright.push_str(&format!("{name} = \"#{}\"\n", hexes[i + 8]));
+    }
+    format!(
+        "# {} — alacritty ({})\n# Fonts come from the palette's typography foundation.\n\n[font]\nsize = {}\nnormal = {{ family = \"{}\" }}\n# alternatives: {}\n\n[colors.primary]\nbackground = \"#{}\"\nforeground = \"#{}\"\ndim_foreground = \"#{}\"\nbright_foreground = \"#{}\"\n\n[colors.cursor]\ntext = \"#{}\"\ncursor = \"#{}\"\n\n[colors.selection]\ntext = \"#{}\"\nbackground = \"#{}\"\n\n[colors.normal]\n{normal}\n[colors.bright]\n{bright}",
+        p.name,
+        p.mode.as_str(),
+        font_size(p),
+        family,
+        others,
+        slot_hex(p, "base00"),
+        slot_hex(p, "base05"),
+        slot_hex(p, "base03"),
+        slot_hex(p, "base07"),
+        slot_hex(p, "base00"),
+        slot_hex(p, "base0B"),
+        slot_hex(p, "base05"),
+        slot_hex(p, "base02"),
+    )
+}
+
+/// ghostty config: `key = value`, sixteen palette entries.
+pub fn ghostty_conf(p: &Palette) -> String {
+    let hexes = ansi_hexes(p);
+    let (family, others) = mono_family(p);
+    let palette: String = hexes
+        .iter()
+        .enumerate()
+        .map(|(i, hex)| format!("palette = {i}=#{hex}\n"))
+        .collect();
+    format!(
+        "# {} — ghostty ({})\nfont-family = {}\n# alternatives: {}\nfont-size = {}\nbackground = #{}\nforeground = #{}\ncursor-color = #{}\ncursor-text = #{}\nselection-background = #{}\nselection-foreground = #{}\n\n{palette}",
+        p.name,
+        p.mode.as_str(),
+        family,
+        others,
+        font_size(p),
+        slot_hex(p, "base00"),
+        slot_hex(p, "base05"),
+        slot_hex(p, "base0B"),
+        slot_hex(p, "base00"),
+        slot_hex(p, "base02"),
+        slot_hex(p, "base05"),
+    )
+}
+
+/// wezterm colour scheme TOML. A scheme file carries no font: wezterm sets it in
+/// `.wezterm.lua`, so the face is offered as the line to paste.
+pub fn wezterm_toml(p: &Palette) -> String {
+    let hexes = ansi_hexes(p);
+    let (family, _) = mono_family(p);
+    let list = |from: usize| {
+        hexes[from..from + 8]
+            .iter()
+            .map(|h| format!("\"#{h}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    format!(
+        "# {} — wezterm colour scheme ({})\n# A scheme file has no font section. In .wezterm.lua:\n#   config.font = wezterm.font(\"{}\")\n#   config.font_size = {}\n\n[colors]\nforeground = \"#{}\"\nbackground = \"#{}\"\ncursor_bg = \"#{}\"\ncursor_fg = \"#{}\"\ncursor_border = \"#{}\"\nselection_fg = \"#{}\"\nselection_bg = \"#{}\"\nsplit = \"#{}\"\nscrollbar_thumb = \"#{}\"\nansi = [{}]\nbrights = [{}]\n",
+        p.name,
+        p.mode.as_str(),
+        family,
+        font_size(p),
+        slot_hex(p, "base05"),
+        slot_hex(p, "base00"),
+        slot_hex(p, "base0B"),
+        slot_hex(p, "base00"),
+        slot_hex(p, "base0B"),
+        slot_hex(p, "base05"),
+        slot_hex(p, "base02"),
+        slot_hex(p, "base02"),
+        slot_hex(p, "base03"),
+        list(0),
+        list(8),
     )
 }
 
@@ -373,5 +525,82 @@ base17: \"f39bb3\"\n";
         assert!(out.contains("  muted = \"#a89984\""), "{out}");
         assert!(out.contains("  fg_dim = \"#bdae93\""), "{out}");
         assert_eq!(out.matches(" = \"#").count(), 24);
+    }
+
+    fn wana() -> Palette {
+        crate::import::import_scheme(WANA_DARK, Some("Wana Dark")).unwrap()
+    }
+
+    #[test]
+    fn alacritty_carries_the_ansi_table_and_the_monospace_face() {
+        let p = wana();
+        let out = alacritty_toml(&p);
+        assert!(out.contains("[colors.normal]"), "{out}");
+        assert!(out.contains("[colors.bright]"), "{out}");
+        assert!(out.contains("black = \"#32302f\""), "{out}");
+        assert!(out.contains("white = \"#ebdbb2\""), "{out}");
+        assert!(out.contains("background = \"#282828\""), "{out}");
+        assert!(out.contains("[font]"), "{out}");
+        assert!(out.contains("size = 16"), "{out}");
+        assert!(out.contains("family = \"SFMono-Regular\""), "{out}");
+    }
+
+    #[test]
+    fn ghostty_carries_the_ansi_table_and_the_monospace_face() {
+        let p = wana();
+        let out = ghostty_conf(&p);
+        assert_eq!(
+            out.lines().filter(|l| l.starts_with("palette =")).count(),
+            16
+        );
+        assert!(out.contains("palette = 0=#32302f"), "{out}");
+        // base07 is derived for an imported scheme, so read it from the slots.
+        let bright_white = base24_slots(&p)
+            .iter()
+            .find(|(name, _)| *name == "base07")
+            .map(|(_, value)| value.clone())
+            .unwrap();
+        assert!(
+            out.contains(&format!("palette = 15=#{bright_white}")),
+            "{out}"
+        );
+        assert!(out.contains("font-family = SFMono-Regular"), "{out}");
+        assert!(out.contains("font-size = 16"), "{out}");
+        assert!(out.contains("background = #282828"), "{out}");
+    }
+
+    #[test]
+    fn wezterm_carries_the_ansi_table_and_points_at_the_font_line() {
+        let p = wana();
+        let out = wezterm_toml(&p);
+        assert!(out.contains("foreground = \"#ebdbb2\""), "{out}");
+        assert!(out.contains("background = \"#282828\""), "{out}");
+        assert!(out.contains("ansi = ["), "{out}");
+        assert!(out.contains("brights = ["), "{out}");
+        // Eight entries each, so seventeen quoted hexes per line at most.
+        let ansi_line = out.lines().find(|l| l.starts_with("ansi = [")).unwrap();
+        assert_eq!(ansi_line.matches("\"#").count(), 8, "{ansi_line}");
+        // A scheme file has no font section; the face is offered as Lua.
+        assert!(out.contains("wezterm.font(\"SFMono-Regular\")"), "{out}");
+        assert!(!out.contains("[font]"), "{out}");
+    }
+
+    #[test]
+    fn a_custom_monospace_face_reaches_the_terminal_files() {
+        let mut p = wana();
+        p.foundations.typography.mono = "\"JetBrains Mono\", monospace".into();
+        p.foundations.typography.base_size = 13.5;
+        assert!(alacritty_toml(&p).contains("family = \"JetBrains Mono\""));
+        assert!(ghostty_conf(&p).contains("font-family = JetBrains Mono"));
+        assert!(wezterm_toml(&p).contains("wezterm.font(\"JetBrains Mono\")"));
+        assert!(alacritty_toml(&p).contains("size = 13.5"));
+    }
+
+    #[test]
+    fn terminal_configs_render_the_same_bytes_twice() {
+        let p = wana();
+        assert_eq!(alacritty_toml(&p), alacritty_toml(&p));
+        assert_eq!(ghostty_conf(&p), ghostty_conf(&p));
+        assert_eq!(wezterm_toml(&p), wezterm_toml(&p));
     }
 }

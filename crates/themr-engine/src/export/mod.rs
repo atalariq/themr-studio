@@ -61,6 +61,15 @@ fn terminal_name(p: &Palette) -> String {
 fn kitty_name(p: &Palette) -> String {
     format!("{}-{}.kitty.conf", slug(&p.name), p.mode.as_str())
 }
+fn alacritty_name(p: &Palette) -> String {
+    format!("{}-{}.alacritty.toml", slug(&p.name), p.mode.as_str())
+}
+fn ghostty_name(p: &Palette) -> String {
+    format!("{}-{}.ghostty.conf", slug(&p.name), p.mode.as_str())
+}
+fn wezterm_name(p: &Palette) -> String {
+    format!("{}-{}.wezterm.toml", slug(&p.name), p.mode.as_str())
+}
 fn nvim_name(p: &Palette) -> String {
     format!("{}-{}.nvim.lua", slug(&p.name), p.mode.as_str())
 }
@@ -97,6 +106,15 @@ fn render_terminal(p: &Palette, _: &str) -> String {
 }
 fn render_kitty(p: &Palette, _: &str) -> String {
     targets::kitty_conf(p)
+}
+fn render_alacritty(p: &Palette, _: &str) -> String {
+    targets::alacritty_toml(p)
+}
+fn render_ghostty(p: &Palette, _: &str) -> String {
+    targets::ghostty_conf(p)
+}
+fn render_wezterm(p: &Palette, _: &str) -> String {
+    targets::wezterm_toml(p)
 }
 fn render_nvim(p: &Palette, _: &str) -> String {
     targets::nvim_palette(p)
@@ -162,6 +180,27 @@ pub const TARGETS: &[Target] = &[
         render: render_kitty,
     },
     Target {
+        id: "alacritty",
+        label: "alacritty (TOML)",
+        language: "toml",
+        filename: alacritty_name,
+        render: render_alacritty,
+    },
+    Target {
+        id: "ghostty",
+        label: "ghostty",
+        language: "txt",
+        filename: ghostty_name,
+        render: render_ghostty,
+    },
+    Target {
+        id: "wezterm",
+        label: "wezterm (TOML)",
+        language: "toml",
+        filename: wezterm_name,
+        render: render_wezterm,
+    },
+    Target {
         id: "nvim",
         label: "Neovim palette (Lua)",
         language: "lua",
@@ -217,7 +256,7 @@ mod tests {
     #[test]
     fn registers_every_target_with_a_filename_and_a_render() {
         let p = preset("Wana Dark").unwrap();
-        assert_eq!(TARGETS.len(), 11);
+        assert_eq!(TARGETS.len(), 14);
         for t in TARGETS {
             let name = filename_for(t.id, &p).unwrap();
             assert!(
@@ -226,6 +265,7 @@ mod tests {
                     || name.ends_with(".json")
                     || name.ends_with(".md")
                     || name.ends_with(".conf")
+                    || name.ends_with(".toml")
                     || name.ends_with(".lua"),
                 "{} -> {name}",
                 t.id

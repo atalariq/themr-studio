@@ -55,7 +55,7 @@ palette staying the source of truth across all of it.
 | Stack | Rust Cargo workspace: `themr-engine` (pure), `themr-studio` (Leptos 0.8 CSR + Trunk), `themr-cli` (CLI + stdio MCP) |
 | Colour engine | OKLCH conversions, WCAG, dE, gamut, `max_chroma`, `fit_lightness`; 106 engine tests |
 | Token model | 5 neutral + 3 text + 9 hue primitives; 5 semantic + **16 syntax roles** (treesitter/LSP taxonomy with fallback chain) as mappings |
-| Foundations | Edit typography in Type and the spacing ramp, durations, and easing in Settings. The previews use these values and respect reduced motion. Native JSON, CSS, DESIGN.md and PROMPT.md include all three; terminal exports omit them. |
+| Foundations | Edit typography in Type and the spacing ramp, durations, and easing in Settings. The previews use these values and respect reduced motion. Native JSON, CSS, DESIGN.md and PROMPT.md include all three; base16/base24 and the ANSI target still omit them, while alacritty, ghostty and wezterm carry the monospace face and base size. |
 | Type workspace | Header trigger between preset and Settings: pairings, face inputs, scale, leading, measure, weights, live specimen |
 | Slot map | Optional per-palette `slot_map` + `passthrough`; an imported Wana base24 exports byte-identically. Generic palettes keep the derived slots |
 | Templates | **26 presets**: 6 hand-tuned, 2 Wana slot tables, 18 from tinted-theming at a pinned commit; provenance in `LICENSES.md` |
@@ -65,7 +65,7 @@ palette staying the source of truth across all of it.
 | History | snapshot undo/redo, Ctrl+Z / Ctrl+Shift+Z, 100-step cap |
 | Checks | 26 contrast pairs with floor, ratio, grade; neutral dE ladder; sRGB gamut. Every failure yields a one-click fix with numbers |
 | Preview | **8 scenes**: app, editor (generic, treesitter roles), terminal ANSI 16, components, landing, dashboard, mobile, docs with an ad slot. The Type workspace is separate |
-| Export | **11 targets**: base16 YAML, base24 YAML/JSON, shadcn (Tailwind v4 OKLCH), CSS variables, terminal ANSI, kitty, Neovim palette, DESIGN.md, PROMPT.md, **native palette JSON v1** |
+| Export | **14 targets**: base16 YAML, base24 YAML/JSON, shadcn (Tailwind v4 OKLCH), CSS variables, terminal ANSI, kitty, alacritty, ghostty, wezterm, Neovim palette, DESIGN.md, PROMPT.md, **native palette JSON v1** |
 | Import | base16/base24 YAML (quoted or bare hex, optional slot map) **and** native JSON v1 |
 | Persistence | named palettes in localStorage, delete/load, working palette restored on reload |
 | Native format | schema `themr.palette/1`, lossless mappings, slot map/passthrough, unknown keys preserved, byte-identical round-trip across all presets and targets |
@@ -83,15 +83,13 @@ CSS 9.3 KiB, HTML 0.7 KiB).
 
 ### 4.2 Remaining — P1 (in order)
 
-1. **Terminal config syntaxes**: alacritty TOML, ghostty, wezterm. Kitty and the
-   Neovim palette already ship.
-2. **Studio DTCG export**. Wana's `gen.py` already ships Figma (Tokens Studio)
+1. **Studio DTCG export**. Wana's `gen.py` already ships Figma (Tokens Studio)
    and DTCG artifacts; the studio target is still P1.
-3. **Light + dark as a pair** in one palette (see §7.4); the schema already
+2. **Light + dark as a pair** in one palette (see §7.4); the schema already
    carries a slot map and preserves unknown top-level keys.
-4. **Real editor theme export**: one editor target instead of per-editor files;
+3. **Real editor theme export**: one editor target instead of per-editor files;
    the 16-role model was built to make this a thin mapping layer.
-5. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
+4. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
 
 Cancelled by the owner, recorded in §8: importing CSS custom properties or
 shadcn hsl, and editor file switching plus docs TOC anchors.
@@ -165,7 +163,7 @@ new preset is checked rather than silently shipped.
 
 ## 6. Acceptance criteria — MVP is done when
 
-- [x] Native JSON round-trip: export → import → all 11 targets byte-identical.
+- [x] Native JSON round-trip: export → import → all 14 targets byte-identical.
 - [x] Every preset has a documented upstream source and attribution.
 - [x] Every failing check offers a concrete fix with numbers.
 - [x] Ctrl+Z restores exactly after slider, remap, preset load, import, and fix.
@@ -238,7 +236,9 @@ the optional slot map/passthrough and preserves unknown top-level keys, so a
 7. **Bundle policy:** measured and reported, not gated.
 8. **Foundations:** typography (two faces, weights, scale, leading, measure),
    spacing and motion live on the palette; native, CSS, DESIGN and PROMPT carry
-   them, terminal targets ignore them.
+   them. Scheme-format targets (base16/base24, ANSI) ignore them; the terminal
+   config targets carry the monospace face and base size, because those files
+   own font settings.
 9. **Type workspace:** typography is not a preview scene and not a settings
    section; it has its own header trigger and workspace.
 10. **Guide/onboarding:** in-app guide, first-run welcome, role dictionary and

@@ -9,7 +9,7 @@ numbers, export to wherever the palette is consumed.
   and LSP shaped) stay separate.
 - **Checks that fix.** Every failing contrast or gamut row gives you the number
   and a one-click correction (`Cmax`, `fit_lightness`).
-- **Portable exports.** 11 targets: base16, base24 (YAML/JSON), shadcn/Tailwind
+- **Portable exports.** 14 targets: base16, base24 (YAML/JSON), shadcn/Tailwind
   v4, CSS variables, ANSI 16, kitty, Neovim palette, DESIGN.md, PROMPT.md, and a
   lossless native JSON v1.
 - **Eight preview scenes.** App, editor, terminal, components, landing,

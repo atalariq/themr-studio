@@ -11,6 +11,10 @@ Semantic Versioning.
   use the palette values and skip these transitions when reduced motion is on.
 - Simulate protanopia, deuteranopia, and tritanopia in any preview scene without
   changing the palette, checks, or exports.
+- Export alacritty, ghostty and wezterm configs. Each carries the sixteen ANSI
+  colours plus cursor and selection, and the monospace face and base size from
+  the palette's typography. A scheme file has no font section, so wezterm gets
+  the `wezterm.font(...)` line as a comment instead.
 - Share a palette as a link: the snapshot rides in the URL fragment, opening
   one offers to load instead of replacing the working palette, and the
   fragment is cleared once read. A palette named outside the built-in presets
