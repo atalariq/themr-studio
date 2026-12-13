@@ -5,8 +5,9 @@
 //! is byte-identical. Unknown top-level keys are preserved on read and written
 //! back, which leaves room for a light/dark pair without a v2.
 
-use std::collections::BTreeMap;
 use std::fmt;
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -30,7 +31,9 @@ struct Doc {
     schema: String,
     #[serde(flatten)]
     palette: Palette,
-    /// Reserved space. A future `pair` object lands here; older readers keep it.
+    /// Top-level keys this version does not understand. The reader moves them
+    /// onto the palette and the writer emits them again, so a document from a
+    /// newer version survives a load and a save.
     #[serde(flatten)]
     extra: BTreeMap<String, serde_json::Value>,
 }
@@ -39,7 +42,7 @@ pub fn to_native_json(p: &Palette) -> String {
     let doc = Doc {
         schema: SCHEMA_ID.into(),
         palette: p.clone(),
-        extra: BTreeMap::new(),
+        extra: p.extra.clone(),
     };
     serde_json::to_string_pretty(&doc).expect("palette serialises") + "\n"
 }
@@ -47,10 +50,12 @@ pub fn to_native_json(p: &Palette) -> String {
 pub fn from_native_json(text: &str) -> Result<Palette, NativeError> {
     let doc: Doc =
         serde_json::from_str(text).map_err(|e| NativeError(format!("not a themr palette: {e}")))?;
-    if !doc.schema.starts_with("themr.palette/") {
+    if doc.schema != SCHEMA_ID {
         return Err(NativeError(format!("unknown schema: {}", doc.schema)));
     }
-    Ok(doc.palette)
+    let mut palette = doc.palette;
+    palette.extra = doc.extra;
+    Ok(palette)
 }
 
 pub fn is_native_json(text: &str) -> bool {
@@ -123,13 +128,33 @@ mod tests {
     }
 
     #[test]
+    fn keeps_unknown_top_level_keys_through_a_rewrite() {
+        let mut p = crate::presets::preset("Wana Dark").unwrap();
+        p.extra.insert(
+            "pair".into(),
+            serde_json::json!({ "light": "base07", "dark": "base00" }),
+        );
+        let once = to_native_json(&p);
+        let back = from_native_json(&once).unwrap();
+        assert_eq!(back.extra.get("pair"), p.extra.get("pair"));
+        assert_eq!(
+            to_native_json(&back),
+            once,
+            "second write is byte-identical"
+        );
+    }
+
+    #[test]
     fn preserves_unknown_keys_for_forward_compatibility() {
         let mut p = preset("Wana Dark").unwrap();
         p.name = "Forward".into();
         let mut text = to_native_json(&p);
         text = text.replacen("{\n", "{\n  \"future_pair\": {\"mode\": \"light\"},\n", 1);
         let back = from_native_json(&text).unwrap();
-        assert_eq!(back, p);
+        assert!(back.extra.contains_key("future_pair"), "unknown key kept");
+        let mut stripped = back;
+        stripped.extra.clear();
+        assert_eq!(stripped, p, "everything else is unchanged");
     }
 
     #[test]

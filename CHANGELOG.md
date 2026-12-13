@@ -27,6 +27,12 @@ Semantic Versioning.
 
 ### Fixed
 
+- Unknown top-level keys in a palette document survive a load, a save and a
+  share link instead of being dropped on read, and a document naming a schema
+  version this build does not know is rejected rather than rewritten as v1.
+- Font names and easing values from an imported or shared palette are filtered
+  before they reach a CSS declaration, so palette data can no longer add
+  declarations of its own to the workbench.
 - Accessibility pass with runtime evidence. Labelled the export output field and
   the export target select, gave empty table headers a hidden name, added the
   page's missing `h1` and named its landmark regions, and moved the token-rail

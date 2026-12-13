@@ -198,6 +198,7 @@ fn build(
         slot_map: BTreeMap::new(),
         passthrough: BTreeMap::new(),
         foundations: Foundations::default(),
+        extra: BTreeMap::new(),
     }
 }
 
@@ -252,6 +253,7 @@ fn from_scheme(name: &str, mode: Mode, slots: &[(&str, &str); 16], hue_slots: &[
         slot_map: BTreeMap::new(),
         passthrough: BTreeMap::new(),
         foundations: Foundations::default(),
+        extra: BTreeMap::new(),
     }
 }
 

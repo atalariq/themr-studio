@@ -221,6 +221,15 @@ pub struct Palette {
     /// Typography, spacing and motion: the foundations below colour.
     #[serde(default, skip_serializing_if = "Foundations::is_default")]
     pub foundations: Foundations,
+    /// Top-level keys this version does not understand, kept so a document
+    /// written by a newer reader returns unchanged. A future `pair` block
+    /// lands here until the model grows a field for it.
+    ///
+    /// Skipped by serde: a document owns these keys, and the native reader and
+    /// writer move them across. Flattening the map here as well would leave two
+    /// collectors competing for the same keys.
+    #[serde(skip)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 impl Neutral {

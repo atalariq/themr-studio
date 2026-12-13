@@ -218,6 +218,7 @@ pub fn palette_from_slots_with_map(
         passthrough: unconsumed(slots, slot_map),
         slot_map: slot_map.clone(),
         foundations: Foundations::default(),
+        extra: BTreeMap::new(),
     })
 }
 

@@ -48,14 +48,19 @@ impl Foundations {
         }
     }
 
-    /// CSS custom properties shared by the studio and the `css` export.
+    /// CSS custom properties the studio applies to its own chrome.
+    ///
+    /// Font names and easings arrive from imported or shared palettes, so they
+    /// are filtered to the characters their syntax needs before they reach a
+    /// declaration: a value that could close the declaration and open another
+    /// one is a stylesheet injection, not a font.
     pub fn css_vars(&self) -> String {
         let t = &self.typography;
         let s = &self.spacing;
         let m = &self.motion;
         let mut out = String::new();
-        out.push_str(&format!("  --font-sans: {};\n", t.sans));
-        out.push_str(&format!("  --font-mono: {};\n", t.mono));
+        out.push_str(&format!("  --font-sans: {};\n", css_family(&t.sans)));
+        out.push_str(&format!("  --font-mono: {};\n", css_family(&t.mono)));
         out.push_str(&format!("  --type-base: {}px;\n", num(t.base_size)));
         out.push_str(&format!("  --type-scale: {};\n", num(t.scale)));
         for step in -1..=4 {
@@ -77,10 +82,34 @@ impl Foundations {
         }
         out.push_str(&format!(
             "  --duration-fast: {}ms;\n  --duration-base: {}ms;\n  --easing: {};\n",
-            m.fast_ms, m.base_ms, m.easing
+            m.fast_ms,
+            m.base_ms,
+            css_timing(&m.easing)
         ));
         out
     }
+}
+
+fn css_family(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, ' ' | ',' | '-' | '_' | '.' | '\'' | '"')
+        })
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+fn css_timing(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, ' ' | ',' | '-' | '_' | '.' | '(' | ')')
+        })
+        .collect::<String>()
+        .trim()
+        .to_string()
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -266,6 +295,23 @@ mod tests {
         assert_eq!(f.typography.step_px(1), 20.0);
         assert_eq!(f.spacing.steps[3], 16.0);
         assert_eq!(f.motion.fast_ms, 150);
+    }
+
+    #[test]
+    fn css_vars_cannot_carry_a_second_declaration() {
+        let mut f = Foundations::wana();
+        f.typography.sans = "Inter; background-image: url(http://evil/x.png)".into();
+        f.typography.mono = "Mono } body { color: red".into();
+        f.motion.easing = "ease; color: red".into();
+        let css = f.css_vars();
+        assert!(!css.contains("url("), "{css}");
+        assert!(
+            !css.contains(';') || css.matches(';').count() == css.lines().count(),
+            "{css}"
+        );
+        assert!(!css.contains('{') && !css.contains('}'), "{css}");
+        assert!(css.contains("--font-sans: Inter background-image"), "{css}");
+        assert!(css.contains("--easing: ease color red"), "{css}");
     }
 
     #[test]
