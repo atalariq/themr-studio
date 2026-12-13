@@ -93,7 +93,7 @@ fn foundations_md(p: &Palette) -> String {
         .collect::<Vec<_>>()
         .join(" / ");
     format!(
-        "## Foundations\n\n| Decision | Value |\n|---|---|\n| Typefaces | `{}` / `{}` |\n| Type scale | {}px base, {}× ratio, steps -1…4 |\n| Weights | {} / {} / {} |\n| Line heights | {} tight, {} body, {} loose |\n| Measure | {}ch |\n| Spacing | {} px |\n| Motion | {}ms fast, {}ms base, `{}` |\n\nUse the scale and spacing ramp instead of ad-hoc values. Terminal targets ignore\nthis block; the native format and the CSS export carry it.\n",
+        "## Foundations\n\n| Decision | Value |\n|---|---|\n| Typefaces | `{}` / `{}` |\n| Type scale | {}px base, {}× ratio, steps -1…4 |\n| Weights | {} / {} / {} |\n| Line heights | {} tight, {} body, {} loose |\n| Measure | {}ch |\n| Spacing | {} px |\n| Motion | {}ms fast, {}ms base, `{}` |\n\nUse the scale and spacing ramp instead of ad-hoc values. Scheme targets ignore\nthis block; the native format, DESIGN.md and PROMPT.md carry it.\n",
         t.sans,
         t.mono,
         t.base_size,

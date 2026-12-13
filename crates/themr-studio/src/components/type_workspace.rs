@@ -18,7 +18,8 @@ pub fn TypeWorkspace(studio: Studio, open: RwSignal<bool>) -> impl IntoView {
                     <h2>"The type system"</h2>
                     <p class="lede">
                         "Two typefaces, three weights, one scale. These values live on the
-                         palette, so every preview and every export reads the same system."
+                         palette, so every preview reads them; scheme exports carry the
+                         colours alone, while DESIGN.md and PROMPT.md carry the type."
                     </p>
                 </div>
                 <button type="button" class="btn" on:click=move |_| open.set(false)>

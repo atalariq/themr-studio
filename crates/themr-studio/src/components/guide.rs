@@ -105,7 +105,7 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
                                 <div><strong>"1. Edit"</strong><span>"Change one primitive in OKLCH or hex."</span></div>
                                 <div><strong>"2. Check"</strong><span>"Contrast, gamut and dE return numbers and fixes."</span></div>
                                 <div><strong>"3. Preview"</strong><span>"See the palette in real UI, not a swatch grid."</span></div>
-                                <div><strong>"4. Export"</strong><span>"Ship base16, CSS, kitty, nvim, docs or native JSON."</span></div>
+                                <div><strong>"4. Export"</strong><span>"Ship base16, base24, a design brief or the native JSON."</span></div>
                             </div>
                             <div class="guide-callout">
                                 <Icon name="info"/>
@@ -243,7 +243,7 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
 
                         <section id="guide-exports" class="guide-section">
                             <p class="eyebrow">"Exports"</p>
-                            <h3>"One palette, eleven handoffs"</h3>
+                            <h3>"One palette, six handoffs"</h3>
                             <table class="guide-table">
                                 <thead>
                                     <tr><th>"Target"</th><th>"Format"</th><th>"Use it for"</th></tr>
@@ -302,7 +302,7 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
                             <ul class="guide-list">
                                 <li>"Audit Wana Dark, fix the first contrast failure, and show what changed."</li>
                                 <li>"Export base24 for Wana Light and compare it with Wana Dark."</li>
-                                <li>"Read this native palette, list every role, and write the CSS variables."</li>
+                                <li>"Read this native palette, list every role, and write the shadcn variables."</li>
                             </ul>
                         </section>
 
@@ -375,7 +375,7 @@ pub fn Welcome(open: RwSignal<bool>, guide: RwSignal<bool>) -> impl IntoView {
                 <h2 id="welcome-title">"A palette is a system."</h2>
                 <p class="welcome-lede">
                     "themr studio turns one set of colour decisions into UI, code,
-                     terminal themes and a handoff an agent can read."
+                     a scheme and a handoff an agent can read."
                 </p>
                 <div class="welcome-grid">
                     <div><Icon name="palette"/><strong>"Three layers"</strong><span>"Primitives are edited; semantic and syntax tokens point at them."</span></div>

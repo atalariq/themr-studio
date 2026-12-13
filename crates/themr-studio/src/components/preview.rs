@@ -454,7 +454,7 @@ fn docs_scene(studio: Studio) -> AnyView {
                     </p>
                     <p>
                         "Export the lossless native JSON if you want to keep every mapping.
-                         Use base16/base24 for terminals, CSS for a site, and DESIGN.md or
+                         Use base16/base24 for the tools that read them, and DESIGN.md or
                          PROMPT.md when the next person is a designer or an agent."
                     </p>
                     <aside class="ad-slot" aria-label="Advertisement">
