@@ -12,7 +12,6 @@ pub enum Scene {
     App,
     Editor,
     Terminal,
-    Type,
     Components,
     Landing,
     Dashboard,
@@ -23,11 +22,10 @@ pub enum Scene {
 impl Scene {
     /// Picker order. The preview picker renders this list, so a scene added
     /// here appears both as a control and as a `Preview` match arm.
-    pub const ALL: [Scene; 9] = [
+    pub const ALL: [Scene; 8] = [
         Scene::App,
         Scene::Editor,
         Scene::Terminal,
-        Scene::Type,
         Scene::Components,
         Scene::Landing,
         Scene::Dashboard,
@@ -40,7 +38,6 @@ impl Scene {
             Scene::App => "App",
             Scene::Editor => "Editor",
             Scene::Terminal => "Terminal",
-            Scene::Type => "Type",
             Scene::Components => "Components",
             Scene::Landing => "Landing",
             Scene::Dashboard => "Dashboard",

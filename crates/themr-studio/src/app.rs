@@ -14,6 +14,7 @@ use crate::components::icon::Icon;
 use crate::components::preview::Preview;
 use crate::components::settings::Settings;
 use crate::components::token_rail::TokenRail;
+use crate::components::type_workspace::TypeWorkspace;
 use crate::state::{Scene, Studio};
 use crate::storage;
 
@@ -55,6 +56,7 @@ pub fn App() -> impl IntoView {
     let welcome_open = RwSignal::new(!storage::onboarded());
     let guide_open = RwSignal::new(false);
     let settings_open = RwSignal::new(false);
+    let type_open = RwSignal::new(false);
     let preset_options = {
         let mut names = preset_names().to_vec();
         names.sort_by_key(|name| name.to_lowercase());
@@ -242,6 +244,17 @@ pub fn App() -> impl IntoView {
 
                 <button
                     type="button"
+                    class="btn toggle"
+                    aria-pressed=move || type_open.get().to_string()
+                    title="Typography workspace"
+                    on:click=move |_| type_open.update(|value| *value = !*value)
+                >
+                    <Icon name="type"/>
+                    "Type"
+                </button>
+
+                <button
+                    type="button"
                     class="btn"
                     title="Settings"
                     on:click=move |_| settings_open.set(true)
@@ -284,6 +297,7 @@ pub fn App() -> impl IntoView {
             <TokenRail studio/>
 
             <main>
+                <div class="preview-pane" class:hidden=move || type_open.get()>
                 <div class="tabs">
                     <div
                         class="tablist"
@@ -327,6 +341,10 @@ pub fn App() -> impl IntoView {
                 <span class="visually-hidden" role="status">
                     {move || format!("{} preview shown", scene.get().label())}
                 </span>
+                </div>
+                <Show when=move || type_open.get()>
+                    <TypeWorkspace studio open=type_open/>
+                </Show>
             </main>
 
             <aside class="right">

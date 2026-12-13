@@ -3,7 +3,6 @@ use themr_engine::export::base16::ansi_hex;
 use themr_engine::{Palette, SemanticKey, SyntaxKey, oklch_to_hex};
 
 use crate::components::icon::Icon;
-use crate::components::settings::TypographyPanel;
 use crate::state::{Scene, Studio};
 
 fn scene_vars(p: &Palette) -> String {
@@ -439,23 +438,6 @@ fn docs_scene() -> AnyView {
     .into_any()
 }
 
-fn type_scene(studio: Studio) -> AnyView {
-    view! {
-        <div class="type-scene">
-            <div class="type-scene-head">
-                <p class="eyebrow">"Foundations · Typography"</p>
-                <h2>"The type system"</h2>
-                <p class="lede">
-                    "Two typefaces, one scale. Change the pairing or the ratio below;
-                     every preview and every export reads the same values."
-                </p>
-            </div>
-            <TypographyPanel studio/>
-        </div>
-    }
-    .into_any()
-}
-
 fn components_scene() -> AnyView {
     view! {
         <div class="components-scene">
@@ -571,7 +553,6 @@ pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
                 Scene::App => app_scene(),
                 Scene::Editor => editor_scene(),
                 Scene::Terminal => terminal_scene(ansi),
-                Scene::Type => type_scene(studio),
                 Scene::Components => components_scene(),
                 Scene::Landing => landing_scene(),
                 Scene::Dashboard => dashboard_scene(ansi),
