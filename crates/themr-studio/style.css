@@ -948,3 +948,61 @@ details.syntax summary { cursor: pointer; color: var(--ui-muted); font: 600 10.5
   /* Nine scenes need the row more than the hint does. */
   .tabs .sub { display: none; }
 }
+
+/* ── Review revisions: larger sheets, collapsible tokens, cleaner header ── */
+.guide-dialog { width: min(1320px, 96vw); max-height: 94vh; }
+.guide-shell { max-height: 94vh; }
+.settings-dialog { width: min(1180px, 96vw); max-height: 94vh; }
+.settings-shell { max-height: 94vh; }
+
+.rail-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 6px 8px;
+  margin: 0 0 6px;
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+}
+.rail-tools .sub { flex: 1; font-size: 10.5px; }
+.btn.tiny { padding: 4px 7px; font-size: 10px; }
+.btn.tiny .icon { width: 12px; height: 12px; }
+
+.tok-role {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ui-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted transparent;
+}
+.tok-role:hover, .tok-role:focus-visible { color: var(--ui-text); text-decoration-color: var(--ui-muted); }
+.tok-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.tok-toggle:hover { color: var(--ui-text); background: var(--ui-panel-2); }
+.tok-caret .icon { width: 14px; height: 14px; transition: transform .15s ease; }
+.tok.closed .tok-caret .icon { transform: rotate(-90deg); }
+.tok.closed { padding-bottom: 6px; }

@@ -32,6 +32,7 @@ pub fn TokenEditor(
     key: PrimitiveKey,
     label: &'static str,
     role: &'static str,
+    open: RwSignal<bool>,
 ) -> impl IntoView {
     let color = Memo::new(move |_| studio.history.get().present.primitive(key));
     let hex = Memo::new(move |_| oklch_to_hex(color.get()));
@@ -133,14 +134,23 @@ pub fn TokenEditor(
     };
 
     let error_id = format!("hex-err-{}", key.as_str());
+    let help_id = StoredValue::new(format!("token-help-{}", key.as_str()));
     let help = role_help::find(label);
+    let help_open = RwSignal::new(false);
 
     view! {
-        <div class="tok">
+        <div class="tok" class:closed=move || !open.get()>
             <div class="tok-head">
                 <span class="swatch" style=move || format!("background: {}", hex.get())></span>
                 <span class="tok-name">{label}</span>
-                <span class="tok-role" title=role>{role}</span>
+                <button
+                    type="button"
+                    class="tok-role"
+                    title=format!("What is {label} for?")
+                    aria-expanded=move || help_open.get().to_string()
+                    aria-controls=help_id.get_value()
+                    on:click=move |_| help_open.update(|value| *value = !*value)
+                >{role}</button>
                 <input
                     class="tok-hex-input"
                     type="text"
@@ -155,63 +165,72 @@ pub fn TokenEditor(
                     on:keydown=on_keydown
                     on:blur=on_blur
                 />
+                <button
+                    type="button"
+                    class="tok-toggle"
+                    title=format!("Collapse or expand {label}")
+                    aria-label=format!("Collapse or expand {label}")
+                    aria-expanded=move || open.get().to_string()
+                    on:click=move |_| open.update(|value| *value = !*value)
+                >
+                    <span class="tok-caret"><Icon name="chevron-down"/></span>
+                </button>
             </div>
-            {help.map(|h| {
-                view! {
-                    <details class="token-help">
-                        <summary aria-label=format!("What is {label} for?")>
-                            <Icon name="info"/>
-                        </summary>
-                        <div class="token-help-body">
-                            <p>{h.purpose}</p>
-                            <p><strong>"Used in"</strong> " " {h.used_in}</p>
-                            <p><strong>"Exports"</strong> " " {h.exports}</p>
-                        </div>
-                    </details>
-                }
-            })}
-            <p class="tok-error" id=error_id role="status">
-                {move || error.get().unwrap_or_default()}
-            </p>
-            <div class="sliders">
-                <label>
-                    <span class="ch">"L"</span>
-                    <input
-                        type="range" min="0" max="100" step="0.5"
-                        aria-label=format!("{label} lightness")
-                        aria-valuetext=move || format!("{:.0} percent", color.get().l * 100.0)
-                        prop:value=move || (color.get().l * 100.0).to_string()
-                        on:input=set_l
-                        on:change=commit
-                    />
-                    <output>{move || l_out.get()}</output>
-                </label>
-                <label>
-                    <span class="ch">"C"</span>
-                    <input
-                        type="range" min="0" max="0.3" step="0.001"
-                        aria-label=format!("{label} chroma")
-                        aria-valuetext=move || format!("{:.3}", color.get().c)
-                        prop:value=move || color.get().c.to_string()
-                        on:input=set_c
-                        on:change=commit
-                    />
-                    <output>{move || c_out.get()}</output>
-                </label>
-                <label>
-                    <span class="ch">"H"</span>
-                    <input
-                        type="range" min="0" max="360" step="1"
-                        aria-label=format!("{label} hue")
-                        aria-valuetext=move || format!("{:.0} degrees", color.get().h)
-                        prop:value=move || color.get().h.to_string()
-                        on:input=set_h
-                        on:change=commit
-                    />
-                    <output>{move || h_out.get()}</output>
-                </label>
-            </div>
-            <p class="tok-spec">{move || spec.get()}</p>
+            <Show when=move || open.get()>
+                <p class="tok-error" id=error_id.clone() role="status">
+                    {move || error.get().unwrap_or_default()}
+                </p>
+                <div class="sliders">
+                    <label>
+                        <span class="ch">"L"</span>
+                        <input
+                            type="range" min="0" max="100" step="0.5"
+                            aria-label=format!("{label} lightness")
+                            aria-valuetext=move || format!("{:.0} percent", color.get().l * 100.0)
+                            prop:value=move || (color.get().l * 100.0).to_string()
+                            on:input=set_l
+                            on:change=commit
+                        />
+                        <output>{move || l_out.get()}</output>
+                    </label>
+                    <label>
+                        <span class="ch">"C"</span>
+                        <input
+                            type="range" min="0" max="0.3" step="0.001"
+                            aria-label=format!("{label} chroma")
+                            aria-valuetext=move || format!("{:.3}", color.get().c)
+                            prop:value=move || color.get().c.to_string()
+                            on:input=set_c
+                            on:change=commit
+                        />
+                        <output>{move || c_out.get()}</output>
+                    </label>
+                    <label>
+                        <span class="ch">"H"</span>
+                        <input
+                            type="range" min="0" max="360" step="1"
+                            aria-label=format!("{label} hue")
+                            aria-valuetext=move || format!("{:.0} degrees", color.get().h)
+                            prop:value=move || color.get().h.to_string()
+                            on:input=set_h
+                            on:change=commit
+                        />
+                        <output>{move || h_out.get()}</output>
+                    </label>
+                </div>
+                <p class="tok-spec">{move || spec.get()}</p>
+                {help.map(|h| {
+                    view! {
+                        <Show when=move || help_open.get()>
+                            <div class="token-help-body" id=help_id.get_value()>
+                                <p>{h.purpose}</p>
+                                <p><strong>"Used in"</strong> " " {h.used_in}</p>
+                                <p><strong>"Exports"</strong> " " {h.exports}</p>
+                            </div>
+                        </Show>
+                    }
+                })}
+            </Show>
         </div>
     }
 }

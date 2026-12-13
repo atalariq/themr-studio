@@ -42,7 +42,11 @@ pub fn load(name: &str) -> Option<Palette> {
 
 pub fn save(name: &str, palette: &Palette) {
     let mut index = read_index();
-    index.insert(name.to_string(), to_native_json(palette));
+    // The saved key is the palette's identity: loading it must show the custom
+    // name in the preset select, not the built-in it was derived from.
+    let mut named = palette.clone();
+    named.name = name.to_string();
+    index.insert(name.to_string(), to_native_json(&named));
     write_index(&index);
 }
 

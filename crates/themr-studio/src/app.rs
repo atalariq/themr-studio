@@ -1,9 +1,8 @@
 use leptos::prelude::*;
 use themr_engine::{
-    DEFAULT_PRESET, HueKey, Palette, PrimitiveKey, SemanticKey, SyntaxKey, SyntaxTarget, TextKey,
-    can_redo, can_undo, chrome_checks, filename_for, from_native_json, import_scheme,
-    is_native_json,
-    model::{hue_role, neutral_role, semantic_role, syntax_role, text_role},
+    DEFAULT_PRESET, HueKey, Palette, SemanticKey, SyntaxKey, SyntaxTarget, TextKey, can_redo,
+    can_undo, chrome_checks, filename_for, from_native_json, import_scheme, is_native_json,
+    model::{semantic_role, syntax_role},
     preset, preset_names, render_target, targets,
 };
 use wasm_bindgen::JsCast;
@@ -14,7 +13,7 @@ use crate::components::guide::{Guide, Welcome};
 use crate::components::icon::Icon;
 use crate::components::preview::Preview;
 use crate::components::settings::Settings;
-use crate::components::token_editor::TokenEditor;
+use crate::components::token_rail::TokenRail;
 use crate::state::{Scene, Studio};
 use crate::storage;
 
@@ -120,7 +119,12 @@ pub fn App() -> impl IntoView {
 
     let load_preset = move |ev| {
         let name = event_target_value(&ev);
-        studio.load_preset(&name);
+        if let Some(custom) = storage::load(&name) {
+            studio.commit(custom);
+            studio.say(format!("loaded {name}"));
+        } else {
+            studio.load_preset(&name);
+        }
     };
 
     let do_import = move |_| {
@@ -172,6 +176,10 @@ pub fn App() -> impl IntoView {
             studio.say("give the palette a name first");
             return;
         }
+        if preset(&name).is_some() {
+            studio.say("that name is a built-in preset; choose another");
+            return;
+        }
         storage::save(&name, &studio.palette_untracked());
         saved.set(storage::saved_names());
         save_name.set(String::new());
@@ -182,20 +190,6 @@ pub fn App() -> impl IntoView {
         <div class="studio" style=move || chrome_style.get()>
             <header>
                 <strong>"themr studio"</strong>
-                <span class="sub">"oklch → tokens → checks → portable export"</span>
-                <span class="spacer"></span>
-
-                <label class="sub" for="preset">"preset"</label>
-                <select
-                    id="preset"
-                    prop:value=move || palette.get().name.clone()
-                    on:change=load_preset
-                >
-                    {preset_options
-                        .iter()
-                        .map(|name| view! { <option value=*name>{*name}</option> })
-                        .collect_view()}
-                </select>
 
                 <div class="seg">
                     <button
@@ -217,9 +211,35 @@ pub fn App() -> impl IntoView {
                         "Redo"
                     </button>
                 </div>
-                <span class="chip mode">
-                    {move || palette.get().mode.as_str()}
-                </span>
+
+                <span class="spacer"></span>
+
+                <select
+                    id="preset"
+                    aria-label="Preset"
+                    prop:value=move || palette.get().name.clone()
+                    on:change=load_preset
+                >
+                    <optgroup label="Presets">
+                        {preset_options
+                            .iter()
+                            .map(|name| view! { <option value=*name>{*name}</option> })
+                            .collect_view()}
+                    </optgroup>
+                    <optgroup label="Custom">
+                        {move || {
+                            saved
+                                .get()
+                                .into_iter()
+                                .map(|name| {
+                                    let value = name.clone();
+                                    view! { <option value=value>{name}</option> }
+                                })
+                                .collect_view()
+                        }}
+                    </optgroup>
+                </select>
+
                 <button
                     type="button"
                     class="btn"
@@ -261,56 +281,7 @@ pub fn App() -> impl IntoView {
                 </div>
             </Show>
 
-            <aside class="rail">
-                <section>
-                    <h3>"Neutral"</h3>
-                    {themr_engine::model::NeutralKey::ALL
-                        .iter()
-                        .map(|k| {
-                            view! {
-                                <TokenEditor
-                                    studio
-                                    key=PrimitiveKey::Neutral(*k)
-                                    label=k.as_str()
-                                    role=neutral_role(*k)
-                                />
-                            }
-                        })
-                        .collect_view()}
-                </section>
-                <section>
-                    <h3>"Text"</h3>
-                    {TextKey::ALL
-                        .iter()
-                        .map(|k| {
-                            view! {
-                                <TokenEditor
-                                    studio
-                                    key=PrimitiveKey::Text(*k)
-                                    label=k.as_str()
-                                    role=text_role(*k)
-                                />
-                            }
-                        })
-                        .collect_view()}
-                </section>
-                <section>
-                    <h3>"Hues"</h3>
-                    {HueKey::ALL
-                        .iter()
-                        .map(|k| {
-                            view! {
-                                <TokenEditor
-                                    studio
-                                    key=PrimitiveKey::Hue(*k)
-                                    label=k.as_str()
-                                    role=hue_role(*k)
-                                />
-                            }
-                        })
-                        .collect_view()}
-                </section>
-            </aside>
+            <TokenRail studio/>
 
             <main>
                 <div class="tabs">
