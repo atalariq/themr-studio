@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/themr-engine", "crates/themr-studio"]
+members = ["crates/themr-engine", "crates/themr-studio", "crates/themr-cli"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,8 +9,20 @@ license = "MIT"
 repository = "https://github.com/atalariq/themr-studio"
 
 [workspace.dependencies]
+themr-engine = { path = "crates/themr-engine" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+clap = { version = "4", features = ["derive"] }
+schemars = "1"
+# `server` + `macros` + `transport-io` is the whole stdio surface; the default
+# features would pull in chrono and base64 that a local server never uses.
+rmcp = { version = "3.13", default-features = false, features = [
+    "server",
+    "macros",
+    "schemars",
+    "transport-io",
+] }
+tokio = { version = "1", features = ["rt"] }
 
 [profile.release]
 opt-level = "z"

@@ -38,8 +38,44 @@ cd crates/themr-studio && trunk build --release
 ```
 crates/themr-engine/   pure Rust: colour math, model, checks, import, native, exports
 crates/themr-studio/   Leptos 0.8 CSR app
+crates/themr-cli/      `themr` binary: CLI subcommands and a local MCP server
 docs/PRD.md            scope and acceptance criteria
 AGENTS.md              working rules for coding agents
+```
+
+## CLI and MCP server
+
+One install, two interfaces over the same engine. Async and file I/O live in
+`crates/themr-cli`; the engine stays pure.
+
+```sh
+cargo install --path crates/themr-cli
+themr list
+themr show "Wana Dark"
+themr audit --preset "Wana Dark"            # numbers and fixes; --json for machines
+themr fix --check text/bg --preset "Wana Dark"
+themr export --target base24 --preset "Wana Dark"
+themr import --format base16 scheme.base16.yaml
+themr compare "Wana Dark" Nord
+```
+
+A palette is a preset name or a native JSON document. Everything except `list`,
+`import` and `mcp` accepts either `--preset <name>` or `--native <file|->`
+(`show` also takes the preset name positionally); `--json` prints the document
+the MCP tools return. stdout carries only the piped payload — palette JSON or
+rendered file content — and the change description from `fix` goes to stderr.
+Export target ids: `base16`, `base24`, `base24-json`, `css`, `shadcn`,
+`terminal`, `kitty`, `nvim`, `design`, `prompt`, `native`.
+
+`themr mcp` serves the same functions on stdio as seven tools: `list_presets`,
+`get_palette`, `audit_palette`, `fix_palette`, `export_palette`,
+`import_palette`, `compare_palette`. They accept a preset name or inline native
+JSON and never write files. stdout is the protocol; diagnostics go to stderr.
+
+Claude Desktop config:
+
+```json
+{"mcpServers":{"themr":{"command":"themr","args":["mcp"]}}}
 ```
 
 ## Deploy (owner steps)

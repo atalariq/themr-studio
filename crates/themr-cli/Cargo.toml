@@ -1,0 +1,20 @@
+[package]
+name = "themr-cli"
+description = "themr CLI and local MCP server: list, show, audit, fix, export, import, compare."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "themr"
+path = "src/main.rs"
+
+[dependencies]
+themr-engine.workspace = true
+clap.workspace = true
+rmcp.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
