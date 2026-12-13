@@ -23,6 +23,27 @@ pub fn App() -> impl IntoView {
     let palette = Memo::new(move |_| studio.history.get().present);
 
     let scene = RwSignal::new(Scene::App);
+    // Roving tabindex: an arrow-key move selects a tab and moves focus to it,
+    // so each tab needs a handle of its own.
+    let scene_tabs: Vec<NodeRef<leptos::html::Button>> =
+        Scene::ALL.iter().map(|_| NodeRef::new()).collect();
+    // NodeRef is Copy, so the key handler keeps its own copy of the handles
+    // while the picker still binds the same refs.
+    let key_tabs = scene_tabs.clone();
+    let step_scene = move |ev: leptos::ev::KeyboardEvent| {
+        let index = Scene::ALL
+            .iter()
+            .position(|s| *s == scene.get_untracked())
+            .unwrap_or(0);
+        let Some(next) = scene_after_key(&ev.key(), index) else {
+            return;
+        };
+        ev.prevent_default();
+        scene.set(Scene::ALL[next]);
+        if let Some(tab) = key_tabs[next].get() {
+            tab.focus().ok();
+        }
+    };
     let target_id = RwSignal::new("base16".to_string());
     let notes = RwSignal::new(String::new());
     let import_text = RwSignal::new(String::new());
@@ -271,15 +292,48 @@ pub fn App() -> impl IntoView {
 
             <main>
                 <div class="tabs">
-                    <button class:on=move || scene.get() == Scene::App on:click=move |_| scene.set(Scene::App)>"app"</button>
-                    <button class:on=move || scene.get() == Scene::Editor on:click=move |_| scene.set(Scene::Editor)>"editor"</button>
-                    <button class:on=move || scene.get() == Scene::Terminal on:click=move |_| scene.set(Scene::Terminal)>"terminal"</button>
+                    <div
+                        class="tablist"
+                        role="tablist"
+                        aria-label="Preview scene"
+                        on:keydown=step_scene
+                    >
+                        {Scene::ALL
+                            .into_iter()
+                            .enumerate()
+                            .map(|(slot, s)| {
+                                let tab_id = format!("scene-tab-{}", s.label().to_lowercase());
+                                view! {
+                                    <button
+                                        type="button"
+                                        role="tab"
+                                        id=tab_id
+                                        aria-controls="scene-panel"
+                                        aria-selected=move || (scene.get() == s).to_string()
+                                        tabindex=move || if scene.get() == s { "0" } else { "-1" }
+                                        class:on=move || scene.get() == s
+                                        on:click=move |_| scene.set(s)
+                                        node_ref=scene_tabs[slot]
+                                    >{s.label()}</button>
+                                }
+                            })
+                            .collect_view()}
+                    </div>
                     <span class="spacer"></span>
                     <span class="sub">"dE ladder and contrast update as you drag"</span>
                 </div>
-                <div class="stage">
+                <div
+                    class="stage"
+                    id="scene-panel"
+                    role="tabpanel"
+                    tabindex="0"
+                    aria-labelledby=move || format!("scene-tab-{}", scene.get().label().to_lowercase())
+                >
                     <Preview studio scene />
                 </div>
+                <span class="visually-hidden" role="status">
+                    {move || format!("{} preview shown", scene.get().label())}
+                </span>
             </main>
 
             <aside class="right">
@@ -467,6 +521,18 @@ pub fn App() -> impl IntoView {
                 </div>
             </Show>
         </div>
+    }
+}
+
+/// Scene picker keys: arrows wrap, Home/End jump. `None` leaves the scene alone.
+fn scene_after_key(key: &str, index: usize) -> Option<usize> {
+    let last = Scene::ALL.len() - 1;
+    match key {
+        "ArrowRight" | "ArrowDown" => Some((index + 1) % Scene::ALL.len()),
+        "ArrowLeft" | "ArrowUp" => Some((index + last) % Scene::ALL.len()),
+        "Home" => Some(0),
+        "End" => Some(last),
+        _ => None,
     }
 }
 

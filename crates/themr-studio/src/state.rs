@@ -12,6 +12,36 @@ pub enum Scene {
     App,
     Editor,
     Terminal,
+    Landing,
+    Dashboard,
+    Mobile,
+    Docs,
+}
+
+impl Scene {
+    /// Picker order. The preview picker renders this list, so a scene added
+    /// here appears both as a control and as a `Preview` match arm.
+    pub const ALL: [Scene; 7] = [
+        Scene::App,
+        Scene::Editor,
+        Scene::Terminal,
+        Scene::Landing,
+        Scene::Dashboard,
+        Scene::Mobile,
+        Scene::Docs,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Scene::App => "App",
+            Scene::Editor => "Editor",
+            Scene::Terminal => "Terminal",
+            Scene::Landing => "Landing",
+            Scene::Dashboard => "Dashboard",
+            Scene::Mobile => "Mobile",
+            Scene::Docs => "Docs",
+        }
+    }
 }
 
 #[derive(Clone, Copy)]

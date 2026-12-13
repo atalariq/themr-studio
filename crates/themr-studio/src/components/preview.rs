@@ -170,6 +170,209 @@ fn terminal_scene(ansi: Memo<Vec<String>>) -> AnyView {
     .into_any()
 }
 
+fn landing_scene() -> AnyView {
+    view! {
+        <div class="landing-scene">
+            <div class="landing-nav">
+                <span class="brand">"themr"</span>
+                <span class="spacer"></span>
+                <a class="link" href="#/">"Docs"</a>
+                <a class="link" href="#/">"Changelog"</a>
+                <button class="ghost">"Sign in"</button>
+            </div>
+            <div class="landing-body">
+                <span class="eyebrow">"colour systems"</span>
+                <h1>"Ship one palette everywhere"</h1>
+                <p class="landing-lede">
+                    "Edit OKLCH primitives once, map semantics and syntax on top, then export what your editor, terminal and site already read. Contrast and gamut stay measured numbers."
+                </p>
+                <div class="landing-cta">
+                    <button class="cta">"Open the workbench"</button>
+                    <button class="ghost">"Read the docs"</button>
+                </div>
+                <p class="landing-note">
+                    "No account, no network calls, no telemetry. The palette stays in this tab."
+                </p>
+                <ul class="scale">
+                    <li>
+                        <span class="t-display">"Display 22"</span>
+                        <span class="scale-meta">"accent · hero"</span>
+                    </li>
+                    <li>
+                        <span class="t-heading">"Heading 17"</span>
+                        <span class="scale-meta">"text · section"</span>
+                    </li>
+                    <li>
+                        <span class="t-subhead">"Subhead 14"</span>
+                        <span class="scale-meta">"text · card"</span>
+                    </li>
+                    <li>
+                        <span class="t-body">"Body 12.5 — muted copy sits at this weight."</span>
+                        <span class="scale-meta">"muted · prose"</span>
+                    </li>
+                    <li>
+                        <span class="t-caption">"Caption 11 — metadata and labels."</span>
+                        <span class="scale-meta">"faint · meta"</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    }
+    .into_any()
+}
+
+fn dashboard_scene(ansi: Memo<Vec<String>>) -> AnyView {
+    // Series colours are the palette's own ANSI slots 1-6, so the chart reads
+    // as categorical even when a scheme maps several syntax roles to one hue.
+    let rows = [
+        ("Editor", 84u32),
+        ("Terminal", 61),
+        ("Docs site", 47),
+        ("Mobile", 33),
+        ("Exports", 21),
+    ];
+    view! {
+        <div class="dash-scene">
+            <div class="dash-head">
+                <div>
+                    <h2>"Usage"</h2>
+                    <p class="lede">"Last 30 days · every project"</p>
+                </div>
+                <div class="kpis">
+                    <span class="kpi">"18.4k"<small>"requests"</small></span>
+                    <span class="kpi">"2.1%"<small>"errors"</small></span>
+                    <span class="kpi">"412ms"<small>"p95"</small></span>
+                </div>
+            </div>
+            <div class="chart">
+                {move || {
+                    let colours = ansi.get();
+                    rows.iter()
+                        .enumerate()
+                        .map(|(i, (label, value))| {
+                            let colour = colours.get(i + 1).cloned().unwrap_or_default();
+                            view! {
+                                <div class="chart-row">
+                                    <span class="chart-label">{*label}</span>
+                                    <i style=format!("width: {value}%; background: {colour}")></i>
+                                    <b>{*value}</b>
+                                </div>
+                            }
+                        })
+                        .collect_view()
+                }}
+            </div>
+            <div class="pill-row">
+                <span class="pill ok">"ok — synced"</span>
+                <span class="pill warn">"warn — 2 failing"</span>
+                <span class="pill err">"error — blocked"</span>
+                <span class="pill info">"info — draft"</span>
+            </div>
+            <table class="dense">
+                <thead>
+                    <tr>
+                        <th>"Project"</th>
+                        <th>"Target"</th>
+                        <th>"Contrast"</th>
+                        <th>"Status"</th>
+                        <th>"Updated"</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>"wana"</td><td class="dim">"base16"</td><td>"14.2:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"2d"</td></tr>
+                    <tr><td>"flexoki-port"</td><td class="dim">"kitty"</td><td>"7.8:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"5d"</td></tr>
+                    <tr><td>"gruvbox-remap"</td><td class="dim">"nvim"</td><td>"3.9:1"</td><td><span class="pill warn">"warn"</span></td><td class="dim">"1w"</td></tr>
+                    <tr><td>"everforest-ci"</td><td class="dim">"css"</td><td>"2.6:1"</td><td><span class="pill err">"err"</span></td><td class="dim">"1w"</td></tr>
+                    <tr><td>"nord-docs"</td><td class="dim">"dtcg"</td><td>"9.1:1"</td><td><span class="pill info">"info"</span></td><td class="dim">"2w"</td></tr>
+                    <tr><td>"kanagawa-cli"</td><td class="dim">"alacritty"</td><td>"11.4:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"3w"</td></tr>
+                </tbody>
+            </table>
+        </div>
+    }
+    .into_any()
+}
+
+fn mobile_scene() -> AnyView {
+    view! {
+        <div class="mobile-scene">
+            <div class="phone">
+                <div class="phone-bar">
+                    <span>"9:41"</span>
+                    <span class="spacer"></span>
+                    <span class="phone-signal">"▮▮▮"</span>
+                </div>
+                <div class="phone-head">
+                    <h3>"Today"</h3>
+                    <p class="lede">"3 palettes synced"</p>
+                </div>
+                <div class="phone-cards">
+                    <div class="phone-card">
+                        <div>
+                            <h4>"Wana Dark"</h4>
+                            <p>"24 tokens · AA on all pairs"</p>
+                        </div>
+                        <button class="ghost">"Open"</button>
+                    </div>
+                    <div class="phone-card">
+                        <div>
+                            <h4>"Flexoki Port"</h4>
+                            <p>"18 tokens · 1 warning"</p>
+                        </div>
+                        <button class="ghost">"Open"</button>
+                    </div>
+                    <div class="phone-card">
+                        <div>
+                            <h4>"Gruvbox Remap"</h4>
+                            <p>"12 tokens · draft"</p>
+                        </div>
+                        <button class="ghost">"Open"</button>
+                    </div>
+                </div>
+                <nav class="phone-nav" aria-label="App sections">
+                    <button class="on" aria-current="page">"Home"</button>
+                    <button>"Search"</button>
+                    <button>"Checks"</button>
+                    <button>"You"</button>
+                </nav>
+            </div>
+        </div>
+    }
+    .into_any()
+}
+
+fn docs_scene() -> AnyView {
+    view! {
+        <div class="docs-scene">
+            <article class="docs-article">
+                <p class="eyebrow">"Guide · 6 min read"</p>
+                <h1>"Contrast without guesswork"</h1>
+                <p class="docs-lede">
+                    "Every pair in a theme is a number you can check before you ship it. This page is long-form body copy at reading weight, with a code block and one clearly marked ad slot."
+                </p>
+                <p>
+                    "A palette is only portable when the same semantic token resolves to a colour that still reads on the surfaces it lands on. Measure the ratio, keep the hue, and move lightness until the pair clears its floor."
+                </p>
+                <h2>"The floor is a number"</h2>
+                <p>
+                    "Body text needs 4.5:1. Large text needs 3:1. Anything below that is a bug in the mapping, not a taste decision, and the fix belongs in the primitive whose lightness feeds the token."
+                </p>
+                <pre class="docs-code"><code>
+                    <div class="cline"><span class="c">"// fit lightness, keep chroma and hue"</span></div>
+                    <div class="cline"><span class="kw">"let "</span><span class="var">"fixed"</span><span class="op">" = "</span><span class="fn">"fit_lightness"</span><span class="punc">"("</span><span class="var">"fg"</span><span class="punc">", "</span><span class="var">"bg"</span><span class="punc">", "</span><span class="num">"4.5"</span><span class="punc">");"</span></div>
+                </code></pre>
+                <aside class="ad-slot" aria-label="Advertisement">
+                    <span class="ad-label">"Advertisement"</span>
+                    <p>"Sponsor slot · 468 × 60 · never mixed into article copy"</p>
+                </aside>
+                <p class="docs-muted">
+                    "Muted copy like this carries the caveats: measured against the page background, re-checked after every preset load, and reported as a ratio with a one-click fix."
+                </p>
+            </article>
+        </div>
+    }
+    .into_any()
+}
+
 #[component]
 pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
     let vars = Memo::new(move |_| scene_vars(&studio.history.get().present));
@@ -182,6 +385,10 @@ pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
                 Scene::App => app_scene(),
                 Scene::Editor => editor_scene(flavor),
                 Scene::Terminal => terminal_scene(ansi),
+                Scene::Landing => landing_scene(),
+                Scene::Dashboard => dashboard_scene(ansi),
+                Scene::Mobile => mobile_scene(),
+                Scene::Docs => docs_scene(),
             }}
         </div>
     }
