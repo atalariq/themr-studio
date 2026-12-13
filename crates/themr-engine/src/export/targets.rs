@@ -22,10 +22,11 @@ pub fn base24_json(p: &Palette) -> String {
         serde_json::to_string(p.mode.as_str()).unwrap()
     ));
     for (i, (key, value)) in slots.iter().enumerate() {
+        // Escaped by serde: slot values can arrive from an imported document.
         out.push_str(&format!(
-            "  \"{}\": \"{}\"{}\n",
-            key,
-            value,
+            "  {}: {}{}\n",
+            serde_json::to_string(key).unwrap_or_default(),
+            serde_json::to_string(value).unwrap_or_default(),
             if i + 1 == slots.len() { "" } else { "," }
         ));
     }

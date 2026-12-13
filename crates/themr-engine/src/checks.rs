@@ -70,9 +70,13 @@ fn text_bg_mode(bg: Oklch) -> &'static str {
     if bg.l < 0.5 { "dark" } else { "light" }
 }
 
-fn contrast_fix(key: PrimitiveKey, fg: Oklch, bg: Oklch, floor: f64) -> Fix {
+/// `None` when no lightness of this hue reaches the floor: against a mid grey,
+/// 7:1 is unreachable from either end, and offering a move that still fails
+/// would be a lie. The row keeps its ratio and floor, and the fix is the
+/// background.
+fn contrast_fix(key: PrimitiveKey, fg: Oklch, bg: Oklch, floor: f64) -> Option<Fix> {
     let (to, ratio) = fit_lightness(fg.c, fg.h, bg, floor, text_bg_mode(bg));
-    Fix::MoveLightness { key, to, ratio }
+    (ratio + 1e-9 >= floor).then_some(Fix::MoveLightness { key, to, ratio })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -94,7 +98,7 @@ fn check(
         wcag_grade(ratio)
     };
     let fix = if ratio < floor {
-        Some(contrast_fix(fix_key, fg, bg, floor))
+        contrast_fix(fix_key, fg, bg, floor)
     } else {
         None
     };
@@ -282,6 +286,16 @@ pub fn resolvable_role(key: ResolvableKey) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unreachable_floor_offers_no_lightness_fix() {
+        let bg = crate::color::hex_to_oklch("#777777");
+        let fg = crate::color::hex_to_oklch("#000000");
+        // Neither black nor white reaches 7:1 against mid grey.
+        assert!(contrast_fix(PrimitiveKey::Hue(crate::model::HueKey::Red), fg, bg, 7.0).is_none());
+        // The same pair at 4.5:1 is reachable, so the fix stays.
+        assert!(contrast_fix(PrimitiveKey::Hue(crate::model::HueKey::Red), fg, bg, 4.5).is_some());
+    }
     use crate::color::oklch_to_hex;
     use crate::presets::{all_presets, preset};
 

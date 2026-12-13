@@ -78,8 +78,14 @@ pub fn parse_slot_map(text: &str) -> SlotMap {
         let Some((role, slot)) = line.trim().split_once(':') else {
             continue;
         };
-        let role = role.trim();
-        let slot = slot.trim().trim_matches('"').trim_matches('\'');
+        let role = role.trim().trim_matches('"').trim_matches('\'');
+        // A trailing comment is not part of the slot name.
+        let slot = slot
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim_matches('"')
+            .trim_matches('\'');
         if inside && !role.is_empty() && is_slot_name(slot) {
             out.insert(role.to_string(), slot.to_string());
         }
@@ -246,6 +252,20 @@ pub fn fallback_example() -> (HueKey, TextKey, SyntaxTarget) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_trailing_comment_does_not_eat_a_slot_name() {
+        let text = "slot_map:\n  bg: base00  # page background\n  text: base05\n";
+        let map = parse_slot_map(text);
+        assert_eq!(map.get("bg"), Some(&"base00".to_string()));
+        assert_eq!(map.get("text"), Some(&"base05".to_string()));
+    }
+
+    #[test]
+    fn quoted_slot_map_keys_parse_back() {
+        let text = "slot_map:\n  \"bg\": \"base00\"\n";
+        assert_eq!(parse_slot_map(text).get("bg"), Some(&"base00".to_string()));
+    }
     use crate::export::base16::base16_yaml;
     use crate::presets::preset;
 

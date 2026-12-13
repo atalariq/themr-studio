@@ -108,6 +108,23 @@ fn role_hex(p: &Palette, role: &str) -> Option<String> {
     }))
 }
 
+/// A quoted YAML scalar. A palette name is user text, so it is escaped rather
+/// than trusted to be free of quotes or newlines.
+fn yaml_str(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' | '\r' => out.push(' '),
+            other => out.push(other),
+        }
+    }
+    out.push('"');
+    out
+}
+
 fn scheme_yaml(
     system: &str,
     p: &Palette,
@@ -116,16 +133,16 @@ fn scheme_yaml(
 ) -> String {
     let mut out = String::new();
     out.push_str(&format!("system: \"{system}\"\n"));
-    out.push_str(&format!("name: \"{}\"\n", p.name));
+    out.push_str(&format!("name: {}\n", yaml_str(&p.name)));
     out.push_str("author: \"themr studio\"\n");
     out.push_str(&format!("variant: \"{}\"\n", p.mode.as_str()));
     for (key, value) in slots {
-        out.push_str(&format!("{key}: \"{value}\"\n"));
+        out.push_str(&format!("{key}: {}\n", yaml_str(value)));
     }
     if with_slot_map && !p.slot_map.is_empty() {
         out.push_str("slot_map:\n");
         for (role, slot) in &p.slot_map {
-            out.push_str(&format!("  {role}: {slot}\n"));
+            out.push_str(&format!("  {}: {}\n", yaml_str(role), yaml_str(slot)));
         }
     }
     out
@@ -178,6 +195,24 @@ pub fn ansi_hex(p: &Palette) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quoted_palette_name_stays_one_scalar() {
+        let mut p = crate::presets::preset("Wana Dark").unwrap();
+        p.name = "Wana \"Dark \\ night".into();
+        let out = base24_yaml(&p);
+        assert!(out.contains("name: \"Wana \\\"Dark \\\\ night\""), "{out}");
+    }
+
+    #[test]
+    fn slot_map_keys_are_quoted_so_a_round_trip_holds() {
+        let mut p = crate::presets::preset("Wana Dark").unwrap();
+        p.slot_map.insert("bg".into(), "base00".into());
+        let out = base24_yaml(&p);
+        assert!(out.contains("  \"bg\": \"base00\""), "{out}");
+        let back = crate::import::import_scheme(&out, Some("Wana Dark")).unwrap();
+        assert_eq!(back.slot_map.get("bg"), Some(&"base00".to_string()));
+    }
     use crate::color::hex_to_oklch;
     use crate::presets::preset;
 
