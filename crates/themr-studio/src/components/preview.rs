@@ -122,6 +122,12 @@ fn editor_scene() -> AnyView {
                     <div class="cline"><span class="str">"\"oklch is canonical\""</span></div>
                 </code></pre>
                 <div class="gutter">
+                    <div class="ed-files">
+                        <h4>"Files"</h4>
+                        <p class="on"><Icon name="code"/>"palette.rs"</p>
+                        <p><Icon name="file-text"/>"tokens.css"</p>
+                        <p><Icon name="file-text"/>"theme.toml"</p>
+                    </div>
                     <h4>"Diagnostics"</h4>
                     <p>"1 warning, 0 errors"</p>
                     <h4>"Git"</h4>
@@ -133,6 +139,13 @@ fn editor_scene() -> AnyView {
                     <h4>"Cursor"</h4>
                     <p class="cursor">"▍ accent"</p>
                 </div>
+            </div>
+            <div class="ed-status">
+                <span>"palette.rs"</span>
+                <span>"Rust"</span>
+                <span>"Ln 12, Col 8"</span>
+                <span>"UTF-8"</span>
+                <span>"Spaces: 4"</span>
             </div>
         </div>
     }
@@ -339,7 +352,18 @@ fn mobile_scene() -> AnyView {
     .into_any()
 }
 
-fn docs_scene() -> AnyView {
+fn docs_scene(studio: Studio) -> AnyView {
+    let code =
+        "let accent = hues.green;\nlet link = semantic.accent;\nlet keyword = syntax.keyword;";
+    let copy_code = move |_| {
+        wasm_bindgen_futures::spawn_local(async move {
+            if crate::app::write_clipboard(code).await {
+                studio.say("code copied");
+            } else {
+                studio.say("clipboard blocked");
+            }
+        });
+    };
     view! {
         <div class="docs-scene">
             <div class="docs-layout">
@@ -387,6 +411,13 @@ fn docs_scene() -> AnyView {
                     </table>
 
                     <h3>"The three layers"</h3>
+                    <div class="docs-code-head">
+                        <span>"palette.rs"</span>
+                        <button type="button" class="btn tiny" on:click=copy_code>
+                            <Icon name="copy"/>
+                            "Copy"
+                        </button>
+                    </div>
                     <pre class="docs-code" data-token="surface"><code>
                         <div class="cline"><span class="c">"// one source, three projections"</span></div>
                         <div class="cline"><span class="kw">"let "</span><span class="var">"accent"</span><span class="op">" = "</span><span class="fn">"hues.green"</span><span class="punc">";"</span></div>
@@ -427,6 +458,19 @@ fn docs_scene() -> AnyView {
                         <span class="ad-label">"Advertisement"</span>
                         <p>"Sponsor slot · 468 × 60 · never mixed into article copy"</p>
                     </aside>
+                    <h2 id="docs-faq">"FAQ"</h2>
+                    <details class="docs-faq">
+                        <summary>"Why does a preset fail a check?"</summary>
+                        <p>"A preset is a reading of an upstream scheme on this model, not a guarantee. A pair fails when its measured ratio is below the floor; fix lightness, not chroma."</p>
+                    </details>
+                    <details class="docs-faq">
+                        <summary>"What does clipped sRGB mean?"</summary>
+                        <p>"The browser cannot show a colour outside the sRGB gamut, so it clamps it. The gamut row names the maximum chroma at that lightness and hue; the fix stays just inside it."</p>
+                    </details>
+                    <details class="docs-faq">
+                        <summary>"Where is the palette stored?"</summary>
+                        <p>"In this browser's localStorage. Export native JSON for a file you can keep, share, or hand to an agent."</p>
+                    </details>
                     <div class="docs-footer" data-token="muted">
                         <Icon name="arrow-right"/>
                         <span>"Next: export the system and hand it off."</span>
@@ -438,7 +482,11 @@ fn docs_scene() -> AnyView {
     .into_any()
 }
 
-fn components_scene() -> AnyView {
+fn components_scene(studio: Studio) -> AnyView {
+    let tab = RwSignal::new("Overview");
+    let toggle = RwSignal::new(true);
+    let modal = RwSignal::new(false);
+    let saved = RwSignal::new(0u32);
     view! {
         <div class="components-scene">
             <div class="comp-head">
@@ -453,14 +501,14 @@ fn components_scene() -> AnyView {
             <section class="comp-section" data-token="surface">
                 <h3>"Buttons"</h3>
                 <div class="comp-row">
-                    <button class="comp-btn primary" data-token="accent"><Icon name="sparkles"/>"Primary"</button>
+                    <button class="comp-btn primary" data-token="accent" on:click=move |_| { saved.update(|n| *n += 1); studio.say("saved (demo)"); }><Icon name="sparkles"/>"Save"</button>
                     <button class="comp-btn"><Icon name="copy"/>"Secondary"</button>
                     <button class="comp-btn ghost">"Ghost"</button>
                     <button class="comp-btn danger" data-token="err"><Icon name="alert"/>"Delete"</button>
                     <button class="comp-btn" disabled>"Disabled"</button>
+                    <span class="comp-count">{move || format!("{} saved", saved.get())}</span>
                 </div>
-                <div class="comp-states">
-                    <div class="comp-state"><span>"Default"</span><button class="comp-btn primary">"Save"</button></div>
+                <div class="comp-states">                    <div class="comp-state"><span>"Default"</span><button class="comp-btn primary">"Save"</button></div>
                     <div class="comp-state is-hover"><span>"Hover"</span><button class="comp-btn primary">"Save"</button></div>
                     <div class="comp-state is-focus"><span>"Focus"</span><button class="comp-btn primary">"Save"</button></div>
                     <div class="comp-state is-active"><span>"Active"</span><button class="comp-btn primary">"Save"</button></div>
@@ -485,7 +533,7 @@ fn components_scene() -> AnyView {
                     </label>
                     <label class="comp-check"><input type="checkbox" checked/>"Remember this palette"</label>
                     <label class="comp-check"><input type="radio" name="mode" checked/>"Dark"</label>
-                    <button class="comp-toggle" aria-pressed="true"><span></span>"Workbench theme"</button>
+                    <button class="comp-toggle" aria-pressed=move || toggle.get().to_string() on:click=move |_| toggle.update(|v| *v = !*v)><span></span>{move || if toggle.get() { "Workbench theme on" } else { "Workbench theme off" }}</button>
                 </div>
             </section>
 
@@ -508,10 +556,11 @@ fn components_scene() -> AnyView {
             <section class="comp-section">
                 <h3>"Navigation and data"</h3>
                 <div class="comp-tabs" role="tablist" aria-label="Example sections">
-                    <button class="on" role="tab" aria-selected="true">"Overview"</button>
-                    <button role="tab" aria-selected="false">"Checks"</button>
-                    <button role="tab" aria-selected="false">"Exports"</button>
+                    <button class:on=move || tab.get() == "Overview" role="tab" aria-selected=move || (tab.get() == "Overview").to_string() on:click=move |_| tab.set("Overview")>"Overview"</button>
+                    <button class:on=move || tab.get() == "Checks" role="tab" aria-selected=move || (tab.get() == "Checks").to_string() on:click=move |_| tab.set("Checks")>"Checks"</button>
+                    <button class:on=move || tab.get() == "Exports" role="tab" aria-selected=move || (tab.get() == "Exports").to_string() on:click=move |_| tab.set("Exports")>"Exports"</button>
                 </div>
+                <p class="comp-tab-panel">{move || match tab.get() { "Checks" => "12 checks, 0 failures", "Exports" => "11 targets ready", _ => "4 palettes, 0 failures" }}</p>
                 <table class="comp-table">
                     <thead><tr><th>"Palette"</th><th>"Mode"</th><th>"Status"</th><th>"Updated"</th></tr></thead>
                     <tbody>
@@ -526,14 +575,17 @@ fn components_scene() -> AnyView {
             <section class="comp-section">
                 <h3>"Overlays"</h3>
                 <div class="comp-overlays">
-                    <div class="comp-modal" data-token="surface">
-                        <h4>"Delete palette?"</h4>
-                        <p>"This removes the saved copy from this browser. Export native JSON first if you need it."</p>
-                        <div class="comp-row">
-                            <button class="comp-btn ghost">"Cancel"</button>
-                            <button class="comp-btn danger" data-token="err">"Delete"</button>
+                    <button class="comp-btn danger" data-token="err" on:click=move |_| modal.set(true)><Icon name="alert"/>"Review delete"</button>
+                    <Show when=move || modal.get()>
+                        <div class="comp-modal" data-token="surface">
+                            <h4>"Delete palette?"</h4>
+                            <p>"This removes the saved copy from this browser. Export native JSON first if you need it."</p>
+                            <div class="comp-row">
+                                <button class="comp-btn ghost" on:click=move |_| modal.set(false)>"Cancel"</button>
+                                <button class="comp-btn danger" data-token="err" on:click=move |_| { modal.set(false); studio.say("deleted (demo)"); }>"Delete"</button>
+                            </div>
                         </div>
-                    </div>
+                    </Show>
                     <div class="comp-toast" data-token="ok"><Icon name="check"/><span>"base24 copied"</span></div>
                 </div>
             </section>
@@ -553,11 +605,11 @@ pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
                 Scene::App => app_scene(),
                 Scene::Editor => editor_scene(),
                 Scene::Terminal => terminal_scene(ansi),
-                Scene::Components => components_scene(),
+                Scene::Components => components_scene(studio),
                 Scene::Landing => landing_scene(),
                 Scene::Dashboard => dashboard_scene(ansi),
                 Scene::Mobile => mobile_scene(),
-                Scene::Docs => docs_scene(),
+                Scene::Docs => docs_scene(studio),
             }}
         </div>
     }
