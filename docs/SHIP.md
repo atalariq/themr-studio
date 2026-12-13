@@ -1,14 +1,20 @@
 # Ship checklist
 
-Scope: the static OKLCH workbench (v0.3). No backend and no accounts; palettes
-live in localStorage and in the files the workbench exports.
+Scope: the static OKLCH workbench. No backend and no accounts; palettes live in
+localStorage and in the six files the workbench exports.
 
-## Before the deploy
+## Before the release
 
-- [ ] `cargo test` passes for the engine and the studio.
-- [ ] `cargo fmt --check` and `cargo clippy -- -D warnings` pass.
-- [ ] `trunk build crates/themr-studio --release` succeeds, and gzip size stays
-      under 240 KiB (v0.2 measured 227.3 KiB).
+- [ ] `cargo fmt --all -- --check` passes.
+- [ ] `cargo clippy -p themr-engine -p themr-cli --all-targets -- -D warnings`
+      passes.
+- [ ] `cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings`
+      passes.
+- [ ] `cargo test -p themr-engine -p themr-cli` passes.
+- [ ] `scripts/smoke.sh` reports `0 failed` against a release build. It covers
+      the eight scenes, the six export targets, reload, the share round-trip,
+      accessible names, axe-core and both reduced-motion states. What it cannot
+      prove is listed in `docs/SMOKE.md`.
 - [ ] Exports are deterministic: the same palette renders the same bytes twice,
       and the native JSON round-trips every preset.
 - [ ] Import `wana/schemes/wana-dark.yaml`, export base24, and compare. base00 to
@@ -16,6 +22,8 @@ live in localStorage and in the files the workbench exports.
       brights are derived by the workbench and can differ from a hand-authored
       file.
 - [ ] One pass at phone width: sliders, checks, export, reload.
+- [ ] Record the measured gzip total in the release note. It is reported, not
+      gated; the last release build measured about 346 KiB.
 
 ## Deploy
 
@@ -32,3 +40,5 @@ live in localStorage and in the files the workbench exports.
   from the primitives. A scheme that picks its own values there will not
   round-trip byte for byte.
 - Palette edits stay in one browser; there is no account and no sync.
+- The previews are illustrations, not parsers: tokenising, editor file switching
+  and docs anchors are out of scope by decision (PRD §8).

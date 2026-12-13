@@ -70,11 +70,12 @@ themr import --format base16 scheme.base16.yaml
 themr compare "Wana Dark" Nord
 ```
 
-A palette is a preset name or a native JSON document. Everything except `list`,
-`import` and `mcp` accepts either `--preset <name>` or `--native <file|->`
-(`show` also takes the preset name positionally); `--json` prints the document
-the MCP tools return. stdout carries only the piped payload — palette JSON or
-rendered file content — and the change description from `fix` goes to stderr.
+A palette is a preset name or a native JSON document. `audit`, `fix` and
+`export` take `--preset <name>` or `--native <file|->`; `show` takes the name
+positionally or `--native`; `compare` takes two names or files positionally.
+`--json` exists on `list`, `show`, `audit` and `compare`; `fix` prints the
+corrected native palette. stdout carries only the payload, and the change
+description from `fix` goes to stderr.
 Export target ids: `base16`, `base24`, `base24-json`, `design`, `prompt`,
 `native`.
 

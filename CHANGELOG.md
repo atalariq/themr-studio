@@ -3,7 +3,7 @@
 All notable changes to themr studio. Format: Keep a Changelog; versions follow
 Semantic Versioning.
 
-## [Unreleased]
+## [0.6.0] - unreleased
 
 ### Added
 
@@ -15,6 +15,13 @@ Semantic Versioning.
   one offers to load instead of replacing the working palette, and the
   fragment is cleared once read. A palette named outside the built-in presets
   now appears in the preset select as "(shared)" instead of leaving it blank.
+
+### Changed
+
+- **Breaking against v0.5.0:** the export set shrank from eleven targets to
+  six. A file that named `css`, `shadcn`, `terminal`, `kitty`, `alacritty`,
+  `ghostty`, `wezterm` or `nvim` now gets `unknown target`, and the Neovim
+  palette module that `wana.nvim` reads is gone.
 
 ### Removed
 
