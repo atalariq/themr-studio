@@ -18,10 +18,13 @@ them in the same change.
 
 ```
 crates/themr-engine/     pure Rust: colour math, token model, history,
-                         checks, import, native schema, exports, presets
+                         checks, import, native schema, exports, presets,
+                         foundations (typography, spacing, motion)
 crates/themr-studio/     Leptos 0.8 CSR + Trunk; UI only
   src/state.rs           the only place that mutates history
-  src/components/        token editor, preview scenes, checks panel
+  src/components/        token editor, preview scenes, checks, guide,
+                         settings, type workspace, token rail, typography
+  src/role_help.rs       plain-language role dictionary
   style.css              global workbench chrome (not palette-scoped)
 crates/themr-cli/        `themr` binary: CLI subcommands and stdio MCP;
                          pure tool logic in src/tools.rs
@@ -36,7 +39,7 @@ import Leptos or `web-sys` there.
 
 ```sh
 nix develop                              # Rust, Trunk, Binaryen
-cargo test -p themr-engine -p themr-cli  # engine contract + CLI/MCP (128 tests)
+cargo test -p themr-engine -p themr-cli  # engine contract + CLI/MCP (136 tests)
 cargo clippy -p themr-engine -p themr-cli --all-targets -- -D warnings
 cargo check -p themr-studio --target wasm32-unknown-unknown
 cargo run -p themr-cli -- list
@@ -54,8 +57,8 @@ Binaryen. Trunk manages wasm-bindgen itself.
    edit source.
 2. **Native schema v1 round-trips byte-identically.** `cargo test -p
    themr-engine` covers every preset and every export target, including
-   `slot_map`/`passthrough`. A change that breaks this is a bug, not a
-   formatting preference.
+   `slot_map`/`passthrough` and the foundations. A change that breaks this is a
+   bug, not a formatting preference.
 3. **Exports are deterministic.** No `HashMap` iteration, no timestamps, no
    random ordering in rendered output.
 4. **Three layers stay separate.** Primitives are edited; semantic and syntax
@@ -77,11 +80,12 @@ Binaryen. Trunk manages wasm-bindgen itself.
 
 ## Scope discipline
 
-MVP/P0 and the local MCP/CLI are complete. P1 work is listed in the PRD: CVD
+MVP/P0 and the local MCP/CLI are complete. P1 work is listed in the PRD:
+spacing/motion editing controls, editor file switching, docs TOC anchors, CVD
 simulation, share URL, CSS/shadcn import, the remaining terminal configs, studio
 DTCG export, real editor theme exports, and the remaining accessibility pass.
-Do not start post-MVP work (remote MCP, accounts, AI generation, typography
-tokens) without the owner changing the PRD.
+Do not start post-MVP work (remote MCP, accounts, AI generation, marketplace)
+without the owner changing the PRD.
 
 Keep changes inside the named scope. An owner-approved brief that names this
 checkout, base, local branch, write paths and acceptance covers checks, fixes,

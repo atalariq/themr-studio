@@ -12,8 +12,16 @@ numbers, export to wherever the palette is consumed.
 - **Portable exports.** 11 targets: base16, base24 (YAML/JSON), shadcn/Tailwind
   v4, CSS variables, ANSI 16, kitty, Neovim palette, DESIGN.md, PROMPT.md, and a
   lossless native JSON v1.
-- **Seven preview scenes.** App, editor, terminal, landing, dashboard, mobile,
-  and docs with an ad slot.
+- **Eight preview scenes.** App, editor, terminal, components, landing,
+  dashboard, mobile, and docs.
+- **A Type workspace.** Font pairings, two faces, weights, scale, leading,
+  measure and a live specimen, stored on the palette and exported with it.
+- **Design system foundations.** Typography, spacing and motion travel through
+  native JSON, CSS, DESIGN.md and PROMPT.md; terminal targets ignore them.
+- **Guide and token inspector.** A first-run welcome, a searchable 38-role
+  dictionary, inline role help, MCP/AI instructions, and a hover inspector on
+  the previews.
+- **Custom presets.** Saved palettes join the preset select and survive a switch.
 - **26 curated presets** with pinned upstream provenance in
   [LICENSES.md](LICENSES.md).
 - **No backend.** Static build, localStorage persistence, no network calls.

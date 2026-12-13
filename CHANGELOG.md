@@ -3,6 +3,42 @@
 All notable changes to themr studio. Format: Keep a Changelog; versions follow
 Semantic Versioning.
 
+## [0.5.0] - 2026-12-13
+
+### Added
+
+- Design system foundations on the palette: two typefaces, weights, a scale,
+  line heights, measure, the spacing ramp and motion durations. Native JSON,
+  CSS, DESIGN.md and PROMPT.md carry them; terminal targets ignore them.
+- Typography workspace in the header, between the preset and Settings: font
+  pairings, face inputs, scale, leading, measure, weights and a live specimen.
+- In-app guide and first-run welcome: foundations, a searchable 38-role token
+  dictionary with "used in" and exports, MCP/AI instructions and the workflow.
+- Token inspector: turn it on in the preview bar, hover an element, and see the
+  token, hex and purpose.
+- Custom presets in the preset select; saved palettes survive switching and
+  reload.
+- Collapsible primitive rail with expand/collapse all; inline role help on the
+  role text instead of info icons.
+- Interactive components scene, richer editor with a file tree, status bar and
+  line numbers, and docs with a copy control and FAQ.
+- Eight preview scenes plus the Type workspace.
+
+### Changed
+
+- Header cleanup: undo/redo moved left; subtitle, preset label and mode chip
+  removed.
+- Type is no longer a preview scene; it has its own workspace trigger.
+- Guide and settings sheets return to their smaller sizes; the scrollbar is
+  expected.
+- `cargo test -p themr-engine -p themr-cli` is the contract: 136 tests.
+- v0.5 measures 337.7 KiB gzip; the bundle gate is still a report, not a failure.
+
+### Deferred
+
+- Spacing/motion editing controls (values ship read-only), editor file
+  switching, and docs TOC anchors. These are P1.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

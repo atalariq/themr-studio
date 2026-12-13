@@ -1,6 +1,6 @@
-# themr studio — PRD (v0.4)
+# themr studio — PRD (v0.5)
 
-Status: v0.4 shipped · Owner: atalariq · Repo: `~/Repos/themr-studio` (MIT)
+Status: v0.5 shipped · Owner: atalariq · Repo: `~/Repos/themr-studio` (MIT)
 
 A workbench for portable colour systems: edit in OKLCH, verify with real numbers,
 export to wherever the palette is consumed — terminal, editor, shadcn, CSS, an AI
@@ -53,8 +53,10 @@ palette staying the source of truth across all of it.
 | Area | State |
 |---|---|
 | Stack | Rust Cargo workspace: `themr-engine` (pure), `themr-studio` (Leptos 0.8 CSR + Trunk), `themr-cli` (CLI + stdio MCP) |
-| Colour engine | OKLCH conversions, WCAG, dE, gamut, `max_chroma`, `fit_lightness`; 98 engine tests |
+| Colour engine | OKLCH conversions, WCAG, dE, gamut, `max_chroma`, `fit_lightness`; 106 engine tests |
 | Token model | 5 neutral + 3 text + 9 hue primitives; 5 semantic + **16 syntax roles** (treesitter/LSP taxonomy with fallback chain) as mappings |
+| Foundations | Typography (two faces, weights, scale, leading, measure), spacing ramp and motion; native, CSS, DESIGN.md and PROMPT.md carry them; terminal targets ignore them |
+| Type workspace | Header trigger between preset and Settings: pairings, face inputs, scale, leading, measure, weights, live specimen |
 | Slot map | Optional per-palette `slot_map` + `passthrough`; an imported Wana base24 exports byte-identically. Generic palettes keep the derived slots |
 | Templates | **26 presets**: 6 hand-tuned, 2 Wana slot tables, 18 from tinted-theming at a pinned commit; provenance in `LICENSES.md` |
 | Editing | live L/C/H sliders, typed hex per primitive, semantic/syntax remapping via selects, drag coalesced into one history entry |
@@ -62,17 +64,20 @@ palette staying the source of truth across all of it.
 | Workbench | whole chrome follows the palette live, header toggle (default on, local only), neutral fallback with a one-click escape when text contrast fails |
 | History | snapshot undo/redo, Ctrl+Z / Ctrl+Shift+Z, 100-step cap |
 | Checks | 26 contrast pairs with floor, ratio, grade; neutral dE ladder; sRGB gamut. Every failure yields a one-click fix with numbers |
-| Preview | **7 scenes**: app, editor (Neovim/treesitter, VS Code/LSP, Zed flavors), terminal ANSI 16, landing, dashboard, mobile, docs with an ad slot |
+| Preview | **8 scenes**: app, editor (generic, treesitter roles), terminal ANSI 16, components, landing, dashboard, mobile, docs with an ad slot. The Type workspace is separate |
 | Export | **11 targets**: base16 YAML, base24 YAML/JSON, shadcn (Tailwind v4 OKLCH), CSS variables, terminal ANSI, kitty, Neovim palette, DESIGN.md, PROMPT.md, **native palette JSON v1** |
 | Import | base16/base24 YAML (quoted or bare hex, optional slot map) **and** native JSON v1 |
 | Persistence | named palettes in localStorage, delete/load, working palette restored on reload |
 | Native format | schema `themr.palette/1`, lossless mappings, slot map/passthrough, unknown keys preserved, byte-identical round-trip across all presets and targets |
 | CLI/MCP | `themr` binary: `list`, `show`, `audit`, `fix`, `export`, `import`, `compare`, and a stdio MCP server with seven read/compute tools; 30 tests |
+| Guide | In-app guide, first-run welcome, searchable 38-role dictionary, inline role help, MCP/AI instructions |
+| Custom presets | Saved palettes join the preset select and survive switching; type and foundations are palette data |
+| Inspector | Hover a preview element to see its token, hex and purpose |
 | Accessibility | native controls, labelled sliders, visible focus, `role="status"` feedback, status not by colour alone, labelled tablist with roving tabindex |
 | Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) |
 
-Measured release build: **248.7 KiB gzip** total (wasm 236.6 KiB, JS 6.7 KiB,
-CSS 4.7 KiB, HTML 0.7 KiB); raw ~601 KB.
+Measured release build: **337.7 KiB gzip** total (wasm 320.7 KiB, JS 7.0 KiB,
+CSS 9.3 KiB, HTML 0.7 KiB).
 
 ### 4.2 Remaining — P1 (in order)
 
@@ -89,6 +94,8 @@ CSS 4.7 KiB, HTML 0.7 KiB); raw ~601 KB.
 7. **Real editor theme export**: Neovim Lua, VS Code JSON, Zed JSON — the 16-role
    model was built to make this a thin mapping layer.
 8. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
+9. **Spacing and motion editing controls** (values already ship read-only).
+10. **Editor file switching** and **docs TOC anchors**.
 
 ### 4.3 Explicitly post-MVP (do not build)
 
@@ -167,13 +174,18 @@ new preset is checked rather than silently shipped.
 - [x] `cargo test -p themr-engine -p themr-cli` green, clippy clean, build reproducible.
 - [x] Works from static hosting with no network calls at runtime.
 - [x] A founder can go template → tweak → DESIGN.md/PROMPT.md quickly.
-- [x] **Bundle size measured and reported** (248.7 KiB gzip at v0.4; no hard fail; see §7.1).
+- [x] **Bundle size measured and reported** (337.7 KiB gzip at v0.5; no hard fail; see §7.1).
 - [x] Deployed URL verified (owner supplies Cloudflare secrets; workflow ready).
 - [x] Every primitive accepts hex input; invalid input never mutates the palette; one undo step per commit.
 - [x] Workbench chrome follows the palette live, with a persisted toggle and a neutral fallback that stays operable.
-- [x] Seven preview scenes: app, editor, terminal, landing, dashboard, mobile, docs/ad.
 - [x] CLI and local MCP server: seven read/compute tools, 30 tests.
 - [x] A slot-mapped Wana base24 round-trips byte-identically.
+- [x] Foundations (typography, spacing, motion) travel through native, CSS, DESIGN and PROMPT.
+- [x] Type workspace with pairings and a live specimen.
+- [x] In-app guide, first-run welcome and token dictionary.
+- [x] Custom presets in the preset select.
+- [x] Token inspector on the previews.
+- [x] Eight preview scenes plus the Type workspace.
 
 ## 7. Known issues
 
@@ -185,7 +197,7 @@ measured 212 KB gzip for wasm plus ~10 KB JS/CSS. The bulk is Leptos itself,
 hard gate was introduced, then removed by the owner once the preview scenes and
 the slot map outgrew it: a number that fails on every feature becomes a reason
 not to ship, not a quality bar. CI still prints the per-file and total gzip
-size, so growth stays visible; v0.4 measures 248.7 KiB. Options if size becomes
+size, so growth stays visible; v0.5 measures 337.7 KiB. Options if size becomes
 product-critical: hand-write the restricted native JSON to drop serde (the
 engine becomes zero-dependency again), drop clipboard/download bindings, or move
 to islands/SSR. All are P2.
@@ -226,6 +238,17 @@ the optional slot map/passthrough and preserves unknown top-level keys, so a
 6. **Wana fidelity:** per-palette slot map + passthrough; base24 round-trips
    exactly and the studio preview reads the mapped roles.
 7. **Bundle policy:** measured and reported, not gated.
+8. **Foundations:** typography (two faces, weights, scale, leading, measure),
+   spacing and motion live on the palette; native, CSS, DESIGN and PROMPT carry
+   them, terminal targets ignore them.
+9. **Type workspace:** typography is not a preview scene and not a settings
+   section; it has its own header trigger and workspace.
+10. **Guide/onboarding:** in-app guide, first-run welcome, role dictionary and
+    MCP/AI docs; no external docs site.
+11. **Custom presets:** saved palettes join the preset select and survive a
+    switch; built-in names are protected.
+12. **Inspector:** a preview toggle reveals the token, hex and purpose on hover.
+    Spacing/motion controls, editor file switching and docs TOC anchors are P1.
 
 ## 9. Next session entry point
 
@@ -243,5 +266,6 @@ Edit** (Admin for the very first create), and set `CLOUDFLARE_API_TOKEN` plus
 `CLOUDFLARE_ACCOUNT_ID` repo secrets. Then push to `main` (or run the deploy
 workflow manually). The site is served at
 `https://themr-studio.<subdomain>.workers.dev` from `wrangler.jsonc`
-(assets-only, SPA fallback; static requests are free). P1 starts with CVD
-simulation and the share URL.
+(assets-only, SPA fallback; static requests are free). P1 starts with spacing
+and motion controls, editor file switching and docs TOC anchors, then CVD and
+the share URL.
