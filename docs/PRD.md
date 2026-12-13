@@ -72,7 +72,8 @@ palette staying the source of truth across all of it.
 | CLI/MCP | `themr` binary: `list`, `show`, `audit`, `fix`, `export`, `import`, `compare`, and a stdio MCP server with seven read/compute tools; 30 tests |
 | Guide | In-app guide, first-run welcome, searchable 38-role dictionary, inline role help, MCP/AI instructions |
 | Custom presets | Saved palettes join the preset select and survive switching; type and foundations are palette data |
-| Inspector | Hover a preview element to see its token, hex and purpose |
+| Inspector | Hover a preview element to see its original token, hex and purpose, even during simulation |
+| Colour vision simulation | Preview-only protanopia, deuteranopia, and tritanopia in all eight scenes. [Machado et al. (2009), Table 1](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html) at severity 1.0. Palette values, contrast results, and exports do not change. |
 | Accessibility | native controls, labelled sliders, visible focus, `role="status"` feedback, status not by colour alone, labelled tablist with roving tabindex |
 | Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) |
 
@@ -81,20 +82,18 @@ CSS 9.3 KiB, HTML 0.7 KiB).
 
 ### 4.2 Remaining — P1 (in order)
 
-1. **CVD simulation** (deuteranopia/protanopia/tritanopia, Machado matrices)
-   toggle across every scene.
-2. **Shareable URL**: palette in the location hash, no server.
-3. **Import CSS custom properties** (`--name: oklch(…)` / hex) and shadcn hsl.
-4. **Terminal config syntaxes**: alacritty TOML, ghostty, wezterm. Kitty and the
+1. **Shareable URL**: palette in the location hash, no server.
+2. **Import CSS custom properties** (`--name: oklch(…)` / hex) and shadcn hsl.
+3. **Terminal config syntaxes**: alacritty TOML, ghostty, wezterm. Kitty and the
    Neovim palette already ship.
-5. **Studio DTCG export**. Wana's `gen.py` already ships Figma (Tokens Studio)
+4. **Studio DTCG export**. Wana's `gen.py` already ships Figma (Tokens Studio)
    and DTCG artifacts; the studio target is still P1.
-6. **Light + dark as a pair** in one palette (see §7.4); the schema already
+5. **Light + dark as a pair** in one palette (see §7.4); the schema already
    carries a slot map and preserves unknown top-level keys.
-7. **Real editor theme export**: Neovim Lua, VS Code JSON, Zed JSON — the 16-role
+6. **Real editor theme export**: Neovim Lua, VS Code JSON, Zed JSON — the 16-role
    model was built to make this a thin mapping layer.
-8. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
-9. **Editor file switching** and **docs TOC anchors**.
+7. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
+8. **Editor file switching** and **docs TOC anchors**.
 
 ### 4.3 Explicitly post-MVP (do not build)
 

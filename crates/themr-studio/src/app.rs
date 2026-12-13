@@ -18,6 +18,41 @@ use crate::components::type_workspace::TypeWorkspace;
 use crate::state::{Scene, Studio};
 use crate::storage;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PreviewVision {
+    Original,
+    Protanopia,
+    Deuteranopia,
+    Tritanopia,
+}
+
+impl PreviewVision {
+    const ALL: [Self; 4] = [
+        Self::Original,
+        Self::Protanopia,
+        Self::Deuteranopia,
+        Self::Tritanopia,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Original => "Original",
+            Self::Protanopia => "Protanopia",
+            Self::Deuteranopia => "Deuteranopia",
+            Self::Tritanopia => "Tritanopia",
+        }
+    }
+
+    fn filter(self) -> &'static str {
+        match self {
+            Self::Original => "none",
+            Self::Protanopia => "url(#cvd-protanopia)",
+            Self::Deuteranopia => "url(#cvd-deuteranopia)",
+            Self::Tritanopia => "url(#cvd-tritanopia)",
+        }
+    }
+}
+
 #[component]
 pub fn App() -> impl IntoView {
     let initial = storage::restore_current()
@@ -26,6 +61,7 @@ pub fn App() -> impl IntoView {
     let palette = Memo::new(move |_| studio.history.get().present);
 
     let scene = RwSignal::new(Scene::App);
+    let vision = RwSignal::new(PreviewVision::Original);
     // Roving tabindex: an arrow-key move selects a tab and moves focus to it,
     // so each tab needs a handle of its own.
     let scene_tabs: Vec<NodeRef<leptos::html::Button>> =
@@ -327,21 +363,39 @@ pub fn App() -> impl IntoView {
                             })
                             .collect_view()}
                     </div>
-                    <span class="spacer"></span>
-                    <button
-                        type="button"
-                        class="btn tiny"
-                        aria-pressed=move || inspect.get().to_string()
-                        title="Show which token each element uses"
-                        on:click=move |_| inspect.update(|value| *value = !*value)
-                    >
-                        <Icon name="eye"/>
-                        "Inspect"
-                    </button>
+                    <div class="preview-tools">
+                        <label>
+                            "Colour vision"
+                            <select
+                                prop:value=move || vision.get().label()
+                                on:change=move |ev| {
+                                    let label = event_target_value(&ev);
+                                    if let Some(mode) = PreviewVision::ALL.into_iter().find(|mode| mode.label() == label) {
+                                        vision.set(mode);
+                                    }
+                                }
+                            >
+                                {PreviewVision::ALL.into_iter().map(|mode| view! {
+                                    <option value=mode.label()>{mode.label()}</option>
+                                }).collect_view()}
+                            </select>
+                        </label>
+                        <button
+                            type="button"
+                            class="btn tiny"
+                            aria-pressed=move || inspect.get().to_string()
+                            title="Show which token each element uses"
+                            on:click=move |_| inspect.update(|value| *value = !*value)
+                        >
+                            <Icon name="eye"/>
+                            "Inspect"
+                        </button>
+                    </div>
                 </div>
                 <div
                     class="stage"
                     id="scene-panel"
+                    style:--preview-filter=move || vision.get().filter()
                     role="tabpanel"
                     tabindex="0"
                     aria-labelledby=move || format!("scene-tab-{}", scene.get().label().to_lowercase())

@@ -9,6 +9,8 @@ Semantic Versioning.
 
 - Edit the spacing ramp, motion durations, and easing in Settings. The previews
   use the palette values and skip these transitions when reduced motion is on.
+- Simulate protanopia, deuteranopia, and tritanopia in any preview scene without
+  changing the palette, checks, or exports.
 
 ## [0.5.0] - 2026-12-13
 

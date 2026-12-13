@@ -194,8 +194,12 @@ main {
   padding: 12px 14px;
   min-width: 0;
 }
-.tabs { display: flex; gap: 4px; align-items: center; margin-bottom: 10px; }
-.tablist { display: flex; gap: 4px; }
+.tabs, .tablist { display: flex; flex-wrap: wrap; gap: 4px; }
+.tabs { align-items: center; margin-bottom: 10px; }
+.preview-tools, .preview-tools label { display: flex; align-items: center; gap: 6px; }
+.preview-tools { margin-inline-start: auto; }
+.preview-tools label { font-size: 11px; color: var(--ui-muted); }
+.preview-tools select { color: var(--ui-text); padding: 4px 6px; }
 .tabs button {
   font: 500 12px/1 var(--sans);
   padding: 7px 11px;
