@@ -162,6 +162,20 @@ pub fn App() -> impl IntoView {
         on_cleanup(move || handle.remove());
     }
 
+    #[cfg(target_arch = "wasm32")]
+    {
+        use leptos::ev;
+        // A link pasted into the address bar of an already-open studio fires a
+        // hash change, not a load, so it gets the same offer.
+        let handle = window_event_listener(ev::hashchange, move |_| {
+            if let Some(palette) = crate::share_link::read_fragment() {
+                crate::share_link::clear_fragment();
+                shared.set(Some(palette));
+            }
+        });
+        on_cleanup(move || handle.remove());
+    }
+
     let load_preset = move |ev| {
         let name = event_target_value(&ev);
         shared_name.set(None);
@@ -703,6 +717,7 @@ pub fn App() -> impl IntoView {
 }
 
 /// True while focus sits in a field that owns its own undo.
+#[cfg(target_arch = "wasm32")]
 fn typing_target() -> bool {
     let Some(element) = web_sys::window()
         .and_then(|w| w.document())

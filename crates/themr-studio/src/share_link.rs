@@ -24,20 +24,26 @@ fn replace(url: &str) {
 /// A palette carried by the link, if the fragment holds one. The fragment is
 /// cleared either way, so a reload falls back to the working palette instead of
 /// offering the link payload again.
+pub fn read_fragment() -> Option<Palette> {
+    let hash = location()?.hash().ok()?;
+    let payload = hash.strip_prefix(KEY)?;
+    decode_palette(payload).ok()
+}
+
+/// Drop the fragment so a reload restores the working palette instead of
+/// offering the link payload again.
+pub fn clear_fragment() {
+    if let Some(location) = location()
+        && let Ok(href) = location.href()
+        && let Some(base) = href.split('#').next()
+    {
+        replace(base);
+    }
+}
+
 pub fn take_shared() -> Option<Palette> {
-    let location = location()?;
-    let hash = location.hash().ok()?;
-    if !hash.starts_with(KEY) {
-        return None;
-    }
-    let parsed = decode_palette(&hash[KEY.len()..]).ok();
-    let base = location
-        .href()
-        .ok()
-        .map(|href| href.split('#').next().unwrap_or_default().to_string());
-    if let Some(base) = base {
-        replace(&base);
-    }
+    let parsed = read_fragment();
+    clear_fragment();
     parsed
 }
 

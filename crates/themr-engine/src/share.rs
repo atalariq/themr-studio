@@ -44,6 +44,9 @@ fn encode(bytes: &[u8]) -> String {
 }
 
 fn decode(text: &str) -> Result<Vec<u8>, ShareError> {
+    if text.len() > 64 * 1024 {
+        return Err(ShareError("payload is too large for a link".into()));
+    }
     let mut bits: u32 = 0;
     let mut count = 0;
     let mut out = Vec::with_capacity(text.len() * 3 / 4);
@@ -86,6 +89,13 @@ pub fn decode_palette(text: &str) -> Result<Palette, ShareError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_oversized_payload_is_refused_before_decoding() {
+        let huge = "A".repeat(70 * 1024);
+        let err = decode_palette(&huge).expect_err("refused");
+        assert!(err.to_string().contains("too large"), "{err}");
+    }
     use crate::presets::{preset, preset_names};
 
     #[test]
