@@ -52,32 +52,8 @@ fn base24_name(p: &Palette) -> String {
 fn json_name(p: &Palette) -> String {
     format!("{}-{}.base24.json", slug(&p.name), p.mode.as_str())
 }
-fn css_name(p: &Palette) -> String {
-    format!("{}-{}.css", slug(&p.name), p.mode.as_str())
-}
-fn terminal_name(p: &Palette) -> String {
-    format!("{}-{}.terminal.conf", slug(&p.name), p.mode.as_str())
-}
-fn kitty_name(p: &Palette) -> String {
-    format!("{}-{}.kitty.conf", slug(&p.name), p.mode.as_str())
-}
-fn alacritty_name(p: &Palette) -> String {
-    format!("{}-{}.alacritty.toml", slug(&p.name), p.mode.as_str())
-}
-fn ghostty_name(p: &Palette) -> String {
-    format!("{}-{}.ghostty.conf", slug(&p.name), p.mode.as_str())
-}
-fn wezterm_name(p: &Palette) -> String {
-    format!("{}-{}.wezterm.toml", slug(&p.name), p.mode.as_str())
-}
-fn nvim_name(p: &Palette) -> String {
-    format!("{}-{}.nvim.lua", slug(&p.name), p.mode.as_str())
-}
 fn native_name(p: &Palette) -> String {
     format!("{}-{}.themr.json", slug(&p.name), p.mode.as_str())
-}
-fn static_shadcn(_: &Palette) -> String {
-    "shadcn-theme.css".into()
 }
 fn static_design(_: &Palette) -> String {
     "DESIGN.md".into()
@@ -94,30 +70,6 @@ fn render_base24(p: &Palette, _: &str) -> String {
 }
 fn render_base24_json(p: &Palette, _: &str) -> String {
     targets::base24_json(p)
-}
-fn render_shadcn(p: &Palette, _: &str) -> String {
-    targets::shadcn_css(p)
-}
-fn render_css(p: &Palette, _: &str) -> String {
-    targets::tokens_css(p)
-}
-fn render_terminal(p: &Palette, _: &str) -> String {
-    targets::terminal_colors(p)
-}
-fn render_kitty(p: &Palette, _: &str) -> String {
-    targets::kitty_conf(p)
-}
-fn render_alacritty(p: &Palette, _: &str) -> String {
-    targets::alacritty_toml(p)
-}
-fn render_ghostty(p: &Palette, _: &str) -> String {
-    targets::ghostty_conf(p)
-}
-fn render_wezterm(p: &Palette, _: &str) -> String {
-    targets::wezterm_toml(p)
-}
-fn render_nvim(p: &Palette, _: &str) -> String {
-    targets::nvim_palette(p)
 }
 fn render_design(p: &Palette, notes: &str) -> String {
     docs::design_md(p, notes)
@@ -150,62 +102,6 @@ pub const TARGETS: &[Target] = &[
         language: "json",
         filename: json_name,
         render: render_base24_json,
-    },
-    Target {
-        id: "shadcn",
-        label: "shadcn/ui (Tailwind v4)",
-        language: "css",
-        filename: static_shadcn,
-        render: render_shadcn,
-    },
-    Target {
-        id: "css",
-        label: "CSS custom properties",
-        language: "css",
-        filename: css_name,
-        render: render_css,
-    },
-    Target {
-        id: "terminal",
-        label: "Terminal ANSI 16",
-        language: "txt",
-        filename: terminal_name,
-        render: render_terminal,
-    },
-    Target {
-        id: "kitty",
-        label: "kitty",
-        language: "txt",
-        filename: kitty_name,
-        render: render_kitty,
-    },
-    Target {
-        id: "alacritty",
-        label: "alacritty (TOML)",
-        language: "toml",
-        filename: alacritty_name,
-        render: render_alacritty,
-    },
-    Target {
-        id: "ghostty",
-        label: "ghostty",
-        language: "txt",
-        filename: ghostty_name,
-        render: render_ghostty,
-    },
-    Target {
-        id: "wezterm",
-        label: "wezterm (TOML)",
-        language: "toml",
-        filename: wezterm_name,
-        render: render_wezterm,
-    },
-    Target {
-        id: "nvim",
-        label: "Neovim palette (Lua)",
-        language: "lua",
-        filename: nvim_name,
-        render: render_nvim,
     },
     Target {
         id: "design",
@@ -256,17 +152,11 @@ mod tests {
     #[test]
     fn registers_every_target_with_a_filename_and_a_render() {
         let p = preset("Wana Dark").unwrap();
-        assert_eq!(TARGETS.len(), 14);
+        assert_eq!(TARGETS.len(), 6);
         for t in TARGETS {
             let name = filename_for(t.id, &p).unwrap();
             assert!(
-                name.ends_with(".css")
-                    || name.ends_with(".yaml")
-                    || name.ends_with(".json")
-                    || name.ends_with(".md")
-                    || name.ends_with(".conf")
-                    || name.ends_with(".toml")
-                    || name.ends_with(".lua"),
+                name.ends_with(".yaml") || name.ends_with(".json") || name.ends_with(".md"),
                 "{} -> {name}",
                 t.id
             );
@@ -277,7 +167,11 @@ mod tests {
     #[test]
     fn filenames_are_slugs() {
         let p = preset("Rosé Pine Dawn").unwrap();
-        assert_eq!(filename_for("css", &p).unwrap(), "rose-pine-dawn-light.css");
+        assert_eq!(
+            filename_for("base16", &p).unwrap(),
+            "rose-pine-dawn-light.base16.yaml"
+        );
+        assert_eq!(filename_for("design", &p).unwrap(), "DESIGN.md");
     }
 
     #[test]

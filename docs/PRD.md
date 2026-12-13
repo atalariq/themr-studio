@@ -3,8 +3,9 @@
 Status: v0.5 shipped · Owner: atalariq · Repo: `~/Repos/themr-studio` (MIT)
 
 A workbench for portable colour systems: edit in OKLCH, verify with real numbers,
-export to wherever the palette is consumed — terminal, editor, shadcn, CSS, an AI
-agent's work order, or a local MCP server.
+export a palette other tools can read — a base16/base24 scheme, a design brief, an
+AI agent's work order, the native file — and hand it off through a local MCP
+server.
 
 ![current state](studio.png)
 
@@ -31,7 +32,7 @@ palette staying the source of truth across all of it.
 |---|---|---|
 | Ricing hobbyist | make every app on the desktop share one palette | one edit → base16/base24 + terminal configs, consistent everywhere |
 | Designer | build a coherent token system, not loose swatches | primitives/semantic separation, contrast + gamut audits with reasons |
-| Developer | drop a theme into an existing stack | shadcn/CSS export that pastes in without renaming anything |
+| Developer | drop a theme into an existing stack | a base16/base24 file another tool reads unchanged, plus DESIGN.md for the rest |
 | Bootstrapping founder | brand colours fast, without a design team | start from a proven template, tweak identity hue, export DESIGN.md + PROMPT.md and let an agent implement the site |
 
 ## 3. Principles
@@ -55,7 +56,7 @@ palette staying the source of truth across all of it.
 | Stack | Rust Cargo workspace: `themr-engine` (pure), `themr-studio` (Leptos 0.8 CSR + Trunk), `themr-cli` (CLI + stdio MCP) |
 | Colour engine | OKLCH conversions, WCAG, dE, gamut, `max_chroma`, `fit_lightness`; 106 engine tests |
 | Token model | 5 neutral + 3 text + 9 hue primitives; 5 semantic + **16 syntax roles** (treesitter/LSP taxonomy with fallback chain) as mappings |
-| Foundations | Edit typography in Type and the spacing ramp, durations, and easing in Settings. The previews use these values and respect reduced motion. Native JSON, CSS, DESIGN.md and PROMPT.md include all three; base16/base24 and the ANSI target still omit them, while alacritty, ghostty and wezterm carry the monospace face and base size. |
+| Foundations | Edit typography in Type and the spacing ramp, durations, and easing in Settings. The previews use these values and respect reduced motion. Native JSON, DESIGN.md and PROMPT.md include all three; base16/base24 omit them. |
 | Type workspace | Header trigger between preset and Settings: pairings, face inputs, scale, leading, measure, weights, live specimen |
 | Slot map | Optional per-palette `slot_map` + `passthrough`; an imported Wana base24 exports byte-identically. Generic palettes keep the derived slots |
 | Templates | **26 presets**: 6 hand-tuned, 2 Wana slot tables, 18 from tinted-theming at a pinned commit; provenance in `LICENSES.md` |
@@ -65,7 +66,7 @@ palette staying the source of truth across all of it.
 | History | snapshot undo/redo, Ctrl+Z / Ctrl+Shift+Z, 100-step cap |
 | Checks | 26 contrast pairs with floor, ratio, grade; neutral dE ladder; sRGB gamut. Every failure yields a one-click fix with numbers |
 | Preview | **8 scenes**: app, editor (generic, treesitter roles), terminal ANSI 16, components, landing, dashboard, mobile, docs with an ad slot. The Type workspace is separate |
-| Export | **14 targets**: base16 YAML, base24 YAML/JSON, shadcn (Tailwind v4 OKLCH), CSS variables, terminal ANSI, kitty, alacritty, ghostty, wezterm, Neovim palette, DESIGN.md, PROMPT.md, **native palette JSON v1** |
+| Export | **6 targets**: base16 YAML, base24 YAML/JSON, DESIGN.md, PROMPT.md, **native palette JSON v1**. CSS, shadcn and terminal configs were removed by the owner; see §8.17 |
 | Import | base16/base24 YAML (quoted or bare hex, optional slot map) **and** native JSON v1 |
 | Persistence | named palettes in localStorage, delete/load, working palette restored on reload |
 | Native format | schema `themr.palette/1`, lossless mappings, slot map/passthrough, unknown keys preserved, byte-identical round-trip across all presets and targets |
@@ -92,7 +93,8 @@ CSS 9.3 KiB, HTML 0.7 KiB).
 4. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
 
 Cancelled by the owner, recorded in §8: importing CSS custom properties or
-shadcn hsl, and editor file switching plus docs TOC anchors.
+shadcn hsl, editor file switching plus docs TOC anchors, and the CSS, shadcn and
+terminal-config exports.
 
 ### 4.3 Explicitly post-MVP (do not build)
 
@@ -163,7 +165,7 @@ new preset is checked rather than silently shipped.
 
 ## 6. Acceptance criteria — MVP is done when
 
-- [x] Native JSON round-trip: export → import → all 14 targets byte-identical.
+- [x] Native JSON round-trip: export → import → all 6 targets byte-identical.
 - [x] Every preset has a documented upstream source and attribution.
 - [x] Every failing check offers a concrete fix with numbers.
 - [x] Ctrl+Z restores exactly after slider, remap, preset load, import, and fix.
@@ -256,6 +258,11 @@ the optional slot map/passthrough and preserves unknown top-level keys, so a
     agent's job, not the workbench's.
 16. **Previews are illustrations:** editor file switching and docs TOC anchors
     are cancelled; §7.2 already says the scenes are not parsers.
+17. **Export set is the interchange set:** base16, base24 YAML/JSON, DESIGN.md,
+    PROMPT.md and the native file. CSS variables, shadcn, terminal ANSI, kitty,
+    alacritty, ghostty, wezterm and the Neovim palette were removed in the same
+    pass; a palette file plus a brief is the hand-off, and everything else is
+    the consumer's own tooling.
 
 ## 9. Next session entry point
 

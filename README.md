@@ -9,15 +9,15 @@ numbers, export to wherever the palette is consumed.
   and LSP shaped) stay separate.
 - **Checks that fix.** Every failing contrast or gamut row gives you the number
   and a one-click correction (`Cmax`, `fit_lightness`).
-- **Portable exports.** 14 targets: base16, base24 (YAML/JSON), shadcn/Tailwind
-  v4, CSS variables, ANSI 16, kitty, Neovim palette, DESIGN.md, PROMPT.md, and a
-  lossless native JSON v1.
+- **Portable exports.** 6 targets: base16, base24 (YAML/JSON), DESIGN.md,
+  PROMPT.md, and a lossless native JSON v1. Interchange and hand-off files only;
+  CSS and terminal configs are deliberately not emitted.
 - **Eight preview scenes.** App, editor, terminal, components, landing,
   dashboard, mobile, and docs.
 - **A Type workspace.** Font pairings, two faces, weights, scale, leading,
   measure and a live specimen, stored on the palette and exported with it.
 - **Design system foundations.** Typography, spacing and motion travel through
-  native JSON, CSS, DESIGN.md and PROMPT.md; terminal targets ignore them.
+  the native file, DESIGN.md and PROMPT.md; scheme targets ignore them.
 - **Guide and token inspector.** A first-run welcome, a searchable 38-role
   dictionary, inline role help, MCP/AI instructions, and a hover inspector on
   the previews.
@@ -75,8 +75,8 @@ A palette is a preset name or a native JSON document. Everything except `list`,
 (`show` also takes the preset name positionally); `--json` prints the document
 the MCP tools return. stdout carries only the piped payload — palette JSON or
 rendered file content — and the change description from `fix` goes to stderr.
-Export target ids: `base16`, `base24`, `base24-json`, `css`, `shadcn`,
-`terminal`, `kitty`, `nvim`, `design`, `prompt`, `native`.
+Export target ids: `base16`, `base24`, `base24-json`, `design`, `prompt`,
+`native`.
 
 `themr mcp` serves the same functions on stdio as seven tools: `list_presets`,
 `get_palette`, `audit_palette`, `fix_palette`, `export_palette`,

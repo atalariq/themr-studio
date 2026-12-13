@@ -34,22 +34,6 @@ fn native_round_trip_keeps_edited_foundations() {
 }
 
 #[test]
-fn css_export_carries_foundations() {
-    let css = render_target("css", &wana(), "").expect("css target");
-    for needle in [
-        "--font-sans",
-        "--step--1",
-        "--step-0",
-        "--space-m",
-        "--duration-fast",
-        "--easing",
-        "--measure",
-    ] {
-        assert!(css.contains(needle), "missing {needle}");
-    }
-}
-
-#[test]
 fn design_and_prompt_include_the_foundations() {
     let design = render_target("design", &wana(), "").expect("design target");
     let prompt = render_target("prompt", &wana(), "").expect("prompt target");
@@ -75,9 +59,10 @@ fn design_and_prompt_keep_fractional_spacing() {
 }
 
 #[test]
-fn terminal_formats_ignore_foundations() {
-    let base16 = render_target("base16", &wana(), "").expect("base16 target");
-    let kitty = render_target("kitty", &wana(), "").expect("kitty target");
-    assert!(!base16.contains("--font"));
-    assert!(!kitty.contains("--font"));
+fn scheme_formats_ignore_foundations() {
+    for target in ["base16", "base24", "base24-json"] {
+        let out = render_target(target, &wana(), "").expect("target");
+        assert!(!out.contains("--font"), "{target}");
+        assert!(!out.contains("--space"), "{target}");
+    }
 }

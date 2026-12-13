@@ -11,14 +11,19 @@ Semantic Versioning.
   use the palette values and skip these transitions when reduced motion is on.
 - Simulate protanopia, deuteranopia, and tritanopia in any preview scene without
   changing the palette, checks, or exports.
-- Export alacritty, ghostty and wezterm configs. Each carries the sixteen ANSI
-  colours plus cursor and selection, and the monospace face and base size from
-  the palette's typography. A scheme file has no font section, so wezterm gets
-  the `wezterm.font(...)` line as a comment instead.
 - Share a palette as a link: the snapshot rides in the URL fragment, opening
   one offers to load instead of replacing the working palette, and the
   fragment is cleared once read. A palette named outside the built-in presets
   now appears in the preset select as "(shared)" instead of leaving it blank.
+
+### Removed
+
+- Eight export targets: CSS custom properties, shadcn/Tailwind, terminal ANSI,
+  kitty, alacritty, ghostty, wezterm and the Neovim palette. The workbench
+  exports the interchange set now — base16, base24 (YAML and JSON), DESIGN.md,
+  PROMPT.md and the native palette — and leaves the rest to the tools that
+  consume those files. Foundations now travel in the native file, DESIGN.md and
+  PROMPT.md only.
 
 ## [0.5.0] - 2026-12-13
 

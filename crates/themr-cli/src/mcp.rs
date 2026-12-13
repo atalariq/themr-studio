@@ -54,7 +54,7 @@ pub struct FixRequest {
 pub struct ExportRequest {
     /// A preset name, or an inline native themr JSON document.
     pub palette: String,
-    /// A render target id, e.g. `base16`, `base24`, `css`, `kitty`, `native`.
+    /// A render target id, e.g. `base16`, `base24`, `design`, `native`.
     pub target: String,
     /// Notes for the `design` and `prompt` targets.
     #[serde(default)]

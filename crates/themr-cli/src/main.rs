@@ -71,8 +71,7 @@ enum Command {
     Export {
         #[command(flatten)]
         source: PaletteSource,
-        /// Target id: base16, base24, base24-json, css, shadcn, terminal, kitty,
-        /// alacritty, ghostty, wezterm, nvim, design, prompt, native
+        /// Target id: base16, base24, base24-json, design, prompt, native
         #[arg(long, value_name = "ID")]
         target: String,
         /// Notes for the design and prompt targets

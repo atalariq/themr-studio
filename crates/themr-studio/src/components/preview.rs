@@ -295,11 +295,11 @@ fn dashboard_scene(ansi: Memo<Vec<String>>) -> AnyView {
                 </thead>
                 <tbody>
                     <tr><td>"wana"</td><td class="dim">"base16"</td><td>"14.2:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"2d"</td></tr>
-                    <tr><td>"flexoki-port"</td><td class="dim">"kitty"</td><td>"7.8:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"5d"</td></tr>
-                    <tr><td>"gruvbox-remap"</td><td class="dim">"nvim"</td><td>"3.9:1"</td><td><span class="pill warn">"warn"</span></td><td class="dim">"1w"</td></tr>
-                    <tr><td>"everforest-ci"</td><td class="dim">"css"</td><td>"2.6:1"</td><td><span class="pill err">"err"</span></td><td class="dim">"1w"</td></tr>
+                    <tr><td>"flexoki-port"</td><td class="dim">"base24"</td><td>"7.8:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"5d"</td></tr>
+                    <tr><td>"gruvbox-remap"</td><td class="dim">"design"</td><td>"3.9:1"</td><td><span class="pill warn">"warn"</span></td><td class="dim">"1w"</td></tr>
+                    <tr><td>"everforest-ci"</td><td class="dim">"prompt"</td><td>"2.6:1"</td><td><span class="pill err">"err"</span></td><td class="dim">"1w"</td></tr>
                     <tr><td>"nord-docs"</td><td class="dim">"dtcg"</td><td>"9.1:1"</td><td><span class="pill info">"info"</span></td><td class="dim">"2w"</td></tr>
-                    <tr><td>"kanagawa-cli"</td><td class="dim">"alacritty"</td><td>"11.4:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"3w"</td></tr>
+                    <tr><td>"kanagawa-cli"</td><td class="dim">"native"</td><td>"11.4:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"3w"</td></tr>
                 </tbody>
             </table>
         </div>
@@ -563,7 +563,7 @@ fn components_scene(studio: Studio) -> AnyView {
                     <button class:on=move || tab.get() == "Checks" role="tab" aria-selected=move || (tab.get() == "Checks").to_string() on:click=move |_| tab.set("Checks")>"Checks"</button>
                     <button class:on=move || tab.get() == "Exports" role="tab" aria-selected=move || (tab.get() == "Exports").to_string() on:click=move |_| tab.set("Exports")>"Exports"</button>
                 </div>
-                <p class="comp-tab-panel">{move || match tab.get() { "Checks" => "12 checks, 0 failures", "Exports" => "14 targets ready", _ => "4 palettes, 0 failures" }}</p>
+                <p class="comp-tab-panel">{move || match tab.get() { "Checks" => "12 checks, 0 failures", "Exports" => "6 targets ready", _ => "4 palettes, 0 failures" }}</p>
                 <table class="comp-table">
                     <thead><tr><th>"Palette"</th><th>"Mode"</th><th>"Status"</th><th>"Updated"</th></tr></thead>
                     <tbody>
