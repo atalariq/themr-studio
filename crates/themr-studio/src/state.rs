@@ -3,8 +3,8 @@
 
 use leptos::prelude::*;
 use themr_engine::{
-    History, Oklch, Palette, PrimitiveKey, SemanticKey, SyntaxKey, SyntaxTarget, commit,
-    create_history, preset, redo, undo,
+    History, Oklch, Palette, PrimitiveKey, SemanticKey, SyntaxKey, SyntaxTarget, Typography,
+    commit, create_history, preset, redo, undo,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -12,6 +12,7 @@ pub enum Scene {
     App,
     Editor,
     Terminal,
+    Type,
     Landing,
     Dashboard,
     Mobile,
@@ -21,10 +22,11 @@ pub enum Scene {
 impl Scene {
     /// Picker order. The preview picker renders this list, so a scene added
     /// here appears both as a control and as a `Preview` match arm.
-    pub const ALL: [Scene; 7] = [
+    pub const ALL: [Scene; 8] = [
         Scene::App,
         Scene::Editor,
         Scene::Terminal,
+        Scene::Type,
         Scene::Landing,
         Scene::Dashboard,
         Scene::Mobile,
@@ -36,6 +38,7 @@ impl Scene {
             Scene::App => "App",
             Scene::Editor => "Editor",
             Scene::Terminal => "Terminal",
+            Scene::Type => "Type",
             Scene::Landing => "Landing",
             Scene::Dashboard => "Dashboard",
             Scene::Mobile => "Mobile",
@@ -147,6 +150,20 @@ impl Studio {
         let mut draft = self.palette_untracked();
         draft.syntax.set(key, target);
         self.commit(draft);
+    }
+
+    /// Typography is part of the palette, so it uses the same drag/commit path
+    /// as a colour slider: `input` mutates the draft, `change` lands one entry.
+    pub fn set_typography(&self, typography: Typography, commit: bool) {
+        if self.drag.get_untracked().is_none() {
+            self.drag.set(Some(self.palette_untracked()));
+        }
+        let mut draft = self.palette_untracked();
+        draft.foundations.typography = typography;
+        self.history.update(|h| h.present = draft);
+        if commit {
+            self.commit_drag();
+        }
     }
 
     pub fn load_preset(&self, name: &str) {

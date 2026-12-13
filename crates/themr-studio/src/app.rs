@@ -13,6 +13,7 @@ use crate::components::checks::Checks;
 use crate::components::guide::{Guide, Welcome};
 use crate::components::icon::Icon;
 use crate::components::preview::Preview;
+use crate::components::settings::Settings;
 use crate::components::token_editor::TokenEditor;
 use crate::state::{Scene, Studio};
 use crate::storage;
@@ -54,6 +55,7 @@ pub fn App() -> impl IntoView {
     let theme_workbench = RwSignal::new(storage::chrome_enabled());
     let welcome_open = RwSignal::new(!storage::onboarded());
     let guide_open = RwSignal::new(false);
+    let settings_open = RwSignal::new(false);
     let preset_options = {
         let mut names = preset_names().to_vec();
         names.sort_by_key(|name| name.to_lowercase());
@@ -78,11 +80,6 @@ pub fn App() -> impl IntoView {
             .min_by(|a, b| (a.ratio / a.floor).total_cmp(&(b.ratio / b.floor)))
     });
 
-    let toggle_chrome = move |_| {
-        let next = !theme_workbench.get_untracked();
-        theme_workbench.set(next);
-        storage::set_chrome_enabled(next);
-    };
     let use_neutral_chrome = move |_| {
         theme_workbench.set(false);
         storage::set_chrome_enabled(false);
@@ -188,17 +185,6 @@ pub fn App() -> impl IntoView {
                 <span class="sub">"oklch → tokens → checks → portable export"</span>
                 <span class="spacer"></span>
 
-                <button
-                    type="button"
-                    class="btn toggle"
-                    aria-pressed=move || theme_workbench.get().to_string()
-                    title="Theme the workbench from the palette"
-                    on:click=toggle_chrome
-                >
-                    <Icon name="palette"/>
-                    "theme workbench"
-                </button>
-
                 <label class="sub" for="preset">"preset"</label>
                 <select
                     id="preset"
@@ -234,6 +220,15 @@ pub fn App() -> impl IntoView {
                 <span class="chip mode">
                     {move || palette.get().mode.as_str()}
                 </span>
+                <button
+                    type="button"
+                    class="btn"
+                    title="Settings"
+                    on:click=move |_| settings_open.set(true)
+                >
+                    <Icon name="settings"/>
+                    "Settings"
+                </button>
                 <button
                     type="button"
                     class="btn"
@@ -556,6 +551,7 @@ pub fn App() -> impl IntoView {
                 </div>
             </Show>
 
+            <Settings open=settings_open studio=studio theme_workbench=theme_workbench/>
             <Guide open=guide_open studio=studio/>
             <Welcome open=welcome_open guide=guide_open/>
         </div>

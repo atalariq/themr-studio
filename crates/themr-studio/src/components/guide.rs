@@ -139,7 +139,7 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
                                 <div class="foundation-card">
                                     <Icon name="type"/>
                                     <h4>"Typography"</h4>
-                                    <p>"Two typefaces, 3–4 weights, a scale, line heights and a measure. The pairing explorer is the next foundation in this release."</p>
+                                    <p>"Two typefaces, 3–4 weights, a scale, line heights and a measure. Open Settings to explore pairings; every preview and export reads the same values."</p>
                                 </div>
                                 <div class="foundation-card">
                                     <Icon name="spacing"/>
@@ -233,12 +233,16 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
                                 <li><strong>"Pick a preset."</strong> "Wana Dark is the default; the list is alphabetical."</li>
                                 <li><strong>"Edit a primitive."</strong> "Drag L/C/H, or type a hex. A drag is one undo step."</li>
                                 <li><strong>"Read the checks."</strong> "Each failure names the pair, the ratio, the floor and a fix."</li>
-                                <li><strong>"Switch scenes."</strong> "App, editor, terminal, landing, dashboard, mobile, docs."</li>
+                                <li><strong>"Switch scenes."</strong> "App, editor, terminal, type, landing, dashboard, mobile, docs."</li>
                                 <li><strong>"Export."</strong> "Choose a target, then copy or download. Native JSON is the lossless one."</li>
                             </ol>
                             <div class="guide-callout">
                                 <Icon name="check"/>
                                 <p>"Ctrl+Z and Ctrl+Shift+Z undo and redo. The working palette survives a reload."</p>
+                            </div>
+                            <div class="guide-callout">
+                                <Icon name="settings"/>
+                                <p>"Settings (the gear in the header) holds the workbench theme and the typography controls. Type is part of the palette, so Ctrl+Z restores it."</p>
                             </div>
                         </section>
 
@@ -381,7 +385,7 @@ pub fn Welcome(open: RwSignal<bool>, guide: RwSignal<bool>) -> impl IntoView {
                 <div class="welcome-grid">
                     <div><Icon name="palette"/><strong>"Three layers"</strong><span>"Primitives are edited; semantic and syntax tokens point at them."</span></div>
                     <div><Icon name="check"/><strong>"Numbers, not taste"</strong><span>"Contrast, gamut and dE come with a floor and a fix."</span></div>
-                    <div><Icon name="layout"/><strong>"Seven scenes"</strong><span>"App, editor, terminal, landing, dashboard, mobile, docs."</span></div>
+                    <div><Icon name="layout"/><strong>"Eight scenes"</strong><span>"App, editor, terminal, type, landing, dashboard, mobile, docs."</span></div>
                 </div>
                 <div class="welcome-steps">
                     <strong>"Start here"</strong>

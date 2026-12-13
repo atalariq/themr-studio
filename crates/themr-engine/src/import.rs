@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::color::{Oklch, hex_to_oklch};
+use crate::foundations::Foundations;
 use crate::model::{
     HueKey, Hues, Mode, Neutral, Palette, Semantic, Syntax, SyntaxTarget, Text, TextKey,
 };
@@ -216,6 +217,7 @@ pub fn palette_from_slots_with_map(
         syntax: Syntax::gruvbox(),
         passthrough: unconsumed(slots, slot_map),
         slot_map: slot_map.clone(),
+        foundations: Foundations::default(),
     })
 }
 

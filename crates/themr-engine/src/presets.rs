@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use crate::color::{Oklch, hex_to_oklch};
+use crate::foundations::Foundations;
 use crate::import::{SlotMap, Slots, palette_from_slots_with_map, shift_l};
 use crate::model::{Hues, Mode, Neutral, Palette, Semantic, Syntax, Text};
 
@@ -148,7 +149,10 @@ fn wana(name: &str, slots: &[&str; 24]) -> Palette {
         .iter()
         .map(|(role, slot)| ((*role).to_string(), (*slot).to_string()))
         .collect();
-    palette_from_slots_with_map(&slots, &slot_map, name).expect("wana ships all 24 slots")
+    let mut palette =
+        palette_from_slots_with_map(&slots, &slot_map, name).expect("wana ships all 24 slots");
+    palette.foundations = Foundations::wana();
+    palette
 }
 
 fn oklch(hex: &str) -> Oklch {
@@ -193,6 +197,7 @@ fn build(
         syntax,
         slot_map: BTreeMap::new(),
         passthrough: BTreeMap::new(),
+        foundations: Foundations::default(),
     }
 }
 
@@ -246,6 +251,7 @@ fn from_scheme(name: &str, mode: Mode, slots: &[(&str, &str); 16], hue_slots: &[
         syntax: Syntax::gruvbox(),
         slot_map: BTreeMap::new(),
         passthrough: BTreeMap::new(),
+        foundations: Foundations::default(),
     }
 }
 

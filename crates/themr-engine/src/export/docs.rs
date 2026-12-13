@@ -82,6 +82,36 @@ fn row_table(rows: &[DocRow]) -> String {
         .join("\n")
 }
 
+fn foundations_md(p: &Palette) -> String {
+    let t = &p.foundations.typography;
+    let s = &p.foundations.spacing;
+    let m = &p.foundations.motion;
+    let spaces = s
+        .steps
+        .iter()
+        .map(|v| format!("{v:.0}"))
+        .collect::<Vec<_>>()
+        .join(" / ");
+    format!(
+        "## Foundations\n\n| Decision | Value |\n|---|---|\n| Typefaces | `{}` / `{}` |\n| Type scale | {}px base, {}× ratio, steps -1…4 |\n| Weights | {} / {} / {} |\n| Line heights | {} tight, {} body, {} loose |\n| Measure | {}ch |\n| Spacing | {} px |\n| Motion | {}ms fast, {}ms base, `{}` |\n\nUse the scale and spacing ramp instead of ad-hoc values. Terminal targets ignore\nthis block; the native format and the CSS export carry it.\n",
+        t.sans,
+        t.mono,
+        t.base_size,
+        t.scale,
+        t.weights[0],
+        t.weights[1],
+        t.weights[2],
+        t.leading_tight,
+        t.leading_body,
+        t.leading_loose,
+        t.measure,
+        spaces,
+        m.fast_ms,
+        m.base_ms,
+        m.easing
+    )
+}
+
 pub fn design_md(p: &Palette, notes: &str) -> String {
     let bg = p.neutral.bg;
     let all = rows(p);
@@ -124,6 +154,7 @@ pub fn design_md(p: &Palette, notes: &str) -> String {
     } else {
         notes
     };
+    let foundations = foundations_md(p);
 
     format!(
         "# {name} — design foundation ({mode})
@@ -173,6 +204,7 @@ and LSP tokens both land somewhere sensible.
 |---|---|---|---|---|
 {resolved}
 
+{foundations}
 ## Hard rules
 
 1. Neutral levels share one hue family. A surface that drifts in hue reads as
@@ -202,6 +234,7 @@ Base canvas: `{bg_oklch}` / `{bg_hex}`.
         mode = p.mode.as_str(),
         bg_oklch = format_oklch(bg),
         bg_hex = oklch_to_hex(bg),
+        foundations = foundations,
     )
 }
 
@@ -225,6 +258,7 @@ pub fn prompt_md(p: &Palette, notes: &str) -> String {
     } else {
         format!("\n## Decisions already made\n\n{notes}\n")
     };
+    let foundations = foundations_md(p);
 
     format!(
         "# Work order — implement {name} ({mode})
@@ -244,6 +278,7 @@ Do not invent colours, and do not \"improve\" a token unless the task says so.
 {palette_json}
 ```
 {notes_block}
+{foundations}
 ## Hard rules
 
 1. Use semantic tokens: `--bg`, `--surface`, `--overlay`, `--border`,
@@ -299,6 +334,7 @@ If a pair falls under 4.5:1 for normal text, fix lightness, not chroma.
 ",
         name = p.name,
         mode = p.mode.as_str(),
+        foundations = foundations,
     )
 }
 

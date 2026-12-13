@@ -2,16 +2,19 @@ use leptos::prelude::*;
 use themr_engine::export::base16::ansi_hex;
 use themr_engine::{Palette, SemanticKey, SyntaxKey, oklch_to_hex};
 
+use crate::components::typography::TypeSpecimen;
 use crate::state::{Scene, Studio};
 
 fn scene_vars(p: &Palette) -> String {
+    let foundations = p.foundations.css_vars();
     format!(
         "--bg:{};--bg-dim:{};--surface:{};--overlay:{};--border:{};\
          --text:{};--muted:{};--faint:{};\
          --accent:{};--ok:{};--warn:{};--err:{};--info:{};\
          --kw:{};--str:{};--num:{};--con:{};--cmt:{};\
          --fn:{};--mth:{};--typ:{};--cls:{};--nsp:{};\
-         --var:{};--prm:{};--prop:{};--op:{};--punc:{};--mac:{}",
+         --var:{};--prm:{};--prop:{};--op:{};--punc:{};--mac:{};\
+         --sans:{};--mono:{};\n{foundations}",
         oklch_to_hex(p.neutral.bg),
         oklch_to_hex(p.neutral.bg_dim),
         oklch_to_hex(p.neutral.surface),
@@ -41,6 +44,8 @@ fn scene_vars(p: &Palette) -> String {
         oklch_to_hex(p.syntax_color(SyntaxKey::Operator)),
         oklch_to_hex(p.syntax_color(SyntaxKey::Punctuation)),
         oklch_to_hex(p.syntax_color(SyntaxKey::Macro)),
+        p.foundations.typography.sans,
+        p.foundations.typography.mono,
     )
 }
 
@@ -373,6 +378,25 @@ fn docs_scene() -> AnyView {
     .into_any()
 }
 
+fn type_scene(studio: Studio) -> AnyView {
+    view! {
+        <div class="type-scene">
+            <div class="type-scene-head">
+                <p class="eyebrow">"Foundations · Typography"</p>
+                <h2>"The type system"</h2>
+                <p class="lede">
+                    "Two typefaces, one scale. Change the pairing or the ratio in Settings;
+                     every preview and every export reads the same values."
+                </p>
+            </div>
+            {move || {
+                view! { <TypeSpecimen foundations=studio.history.get().present.foundations.clone()/> }
+            }}
+        </div>
+    }
+    .into_any()
+}
+
 #[component]
 pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
     let vars = Memo::new(move |_| scene_vars(&studio.history.get().present));
@@ -385,6 +409,7 @@ pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
                 Scene::App => app_scene(),
                 Scene::Editor => editor_scene(flavor),
                 Scene::Terminal => terminal_scene(ansi),
+                Scene::Type => type_scene(studio),
                 Scene::Landing => landing_scene(),
                 Scene::Dashboard => dashboard_scene(ansi),
                 Scene::Mobile => mobile_scene(),

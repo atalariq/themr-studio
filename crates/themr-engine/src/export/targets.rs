@@ -72,8 +72,9 @@ pub fn tokens_css(p: &Palette) -> String {
         .map(|(k, val)| format!("  --{k}: {val};"))
         .collect::<Vec<_>>()
         .join("\n");
+    let foundations = p.foundations.css_vars();
     format!(
-        "/* {} — {}. OKLCH is canonical; hex is in the audit. */\n:root {{\n{body}\n}}\n",
+        "/* {} — {}. OKLCH is canonical; hex is in the audit. */\n:root {{\n{body}\n{foundations}}}\n",
         p.name,
         p.mode.as_str()
     )

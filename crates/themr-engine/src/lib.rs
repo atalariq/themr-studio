@@ -6,6 +6,7 @@
 pub mod checks;
 pub mod color;
 pub mod export;
+pub mod foundations;
 pub mod history;
 pub mod import;
 pub mod model;
@@ -22,6 +23,7 @@ pub use color::{
     parse_hex_keeping_hue, parse_oklch, rgb_to_oklch, wcag_grade,
 };
 pub use export::{TARGETS, Target, filename_for, render_target, target, targets};
+pub use foundations::{Foundations, Motion, Spacing, Typography};
 pub use history::{HISTORY_LIMIT, History, can_redo, can_undo, commit, create_history, redo, undo};
 pub use import::{
     ImportError, SlotMap, Slots, import_scheme, palette_from_slots, palette_from_slots_with_map,

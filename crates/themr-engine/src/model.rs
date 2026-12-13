@@ -13,6 +13,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::foundations::Foundations;
 use serde::{Deserialize, Serialize};
 
 use crate::color::{Oklch, delta_e};
@@ -217,6 +218,9 @@ pub struct Palette {
     /// they arrived.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub passthrough: BTreeMap<String, String>,
+    /// Typography, spacing and motion: the foundations below colour.
+    #[serde(default, skip_serializing_if = "Foundations::is_default")]
+    pub foundations: Foundations,
 }
 
 impl Neutral {
