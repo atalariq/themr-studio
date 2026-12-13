@@ -57,6 +57,7 @@ pub fn App() -> impl IntoView {
     let guide_open = RwSignal::new(false);
     let settings_open = RwSignal::new(false);
     let type_open = RwSignal::new(false);
+    let inspect = RwSignal::new(false);
     let preset_options = {
         let mut names = preset_names().to_vec();
         names.sort_by_key(|name| name.to_lowercase());
@@ -327,6 +328,16 @@ pub fn App() -> impl IntoView {
                             .collect_view()}
                     </div>
                     <span class="spacer"></span>
+                    <button
+                        type="button"
+                        class="btn tiny"
+                        aria-pressed=move || inspect.get().to_string()
+                        title="Show which token each element uses"
+                        on:click=move |_| inspect.update(|value| *value = !*value)
+                    >
+                        <Icon name="eye"/>
+                        "Inspect"
+                    </button>
                     <span class="sub">"dE ladder and contrast update as you drag"</span>
                 </div>
                 <div
@@ -336,7 +347,7 @@ pub fn App() -> impl IntoView {
                     tabindex="0"
                     aria-labelledby=move || format!("scene-tab-{}", scene.get().label().to_lowercase())
                 >
-                    <Preview studio scene />
+                    <Preview studio scene inspect/>
                 </div>
                 <span class="visually-hidden" role="status">
                     {move || format!("{} preview shown", scene.get().label())}

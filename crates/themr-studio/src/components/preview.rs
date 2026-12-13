@@ -2,7 +2,10 @@ use leptos::prelude::*;
 use themr_engine::export::base16::ansi_hex;
 use themr_engine::{Palette, SemanticKey, SyntaxKey, oklch_to_hex};
 
+use wasm_bindgen::JsCast;
+
 use crate::components::icon::Icon;
+use crate::role_help;
 use crate::state::{Scene, Studio};
 
 fn scene_vars(p: &Palette) -> String {
@@ -595,12 +598,36 @@ fn components_scene(studio: Studio) -> AnyView {
 }
 
 #[component]
-pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
+pub fn Preview(studio: Studio, scene: RwSignal<Scene>, inspect: RwSignal<bool>) -> impl IntoView {
     let vars = Memo::new(move |_| scene_vars(&studio.history.get().present));
     let ansi = Memo::new(move |_| ansi_hex(&studio.history.get().present));
+    let hover = RwSignal::new(None::<String>);
+    let on_over = move |ev: leptos::ev::MouseEvent| {
+        if !inspect.get_untracked() {
+            return;
+        }
+        let Some(target) = ev.target() else {
+            return;
+        };
+        let Ok(element) = target.dyn_into::<web_sys::Element>() else {
+            return;
+        };
+        if let Ok(Some(found)) = element.closest("[data-token]")
+            && let Some(token) = found.get_attribute("data-token")
+        {
+            hover.set(Some(token));
+        }
+    };
+    let on_out = move |_| hover.set(None);
 
     view! {
-        <div class="scene" style=move || vars.get()>
+        <div
+            class="scene"
+            class:inspecting=move || inspect.get()
+            style=move || vars.get()
+            on:mouseover=on_over
+            on:mouseout=on_out
+        >
             {move || match scene.get() {
                 Scene::App => app_scene(),
                 Scene::Editor => editor_scene(),
@@ -611,6 +638,84 @@ pub fn Preview(studio: Studio, scene: RwSignal<Scene>) -> impl IntoView {
                 Scene::Mobile => mobile_scene(),
                 Scene::Docs => docs_scene(studio),
             }}
+            <Show when=move || inspect.get() && hover.get().is_some()>
+                {move || {
+                    let token = hover.get().unwrap_or_default();
+                    let palette = studio.history.get().present;
+                    let hex = token_hex(&palette, &token).unwrap_or_default();
+                    let help = role_help::find(&role_name(&token));
+                    view! {
+                        <div class="token-badge">
+                            <code>{format!("--{token}")}</code>
+                            <span>{hex}</span>
+                            {help.map(|h| view! { <p>{h.purpose}</p> })}
+                        </div>
+                    }
+                }}
+            </Show>
         </div>
     }
+}
+
+fn token_hex(p: &Palette, token: &str) -> Option<String> {
+    let color = match token {
+        "bg" => p.neutral.bg,
+        "bg-dim" => p.neutral.bg_dim,
+        "surface" => p.neutral.surface,
+        "overlay" => p.neutral.overlay,
+        "border" => p.neutral.border,
+        "text" => p.text.text,
+        "muted" => p.text.muted,
+        "faint" => p.text.faint,
+        "accent" => p.semantic_color(SemanticKey::Accent),
+        "ok" => p.semantic_color(SemanticKey::Success),
+        "warn" => p.semantic_color(SemanticKey::Warning),
+        "err" => p.semantic_color(SemanticKey::Error),
+        "info" => p.semantic_color(SemanticKey::Info),
+        "kw" => p.syntax_color(SyntaxKey::Keyword),
+        "str" => p.syntax_color(SyntaxKey::String),
+        "num" => p.syntax_color(SyntaxKey::Number),
+        "con" => p.syntax_color(SyntaxKey::Constant),
+        "cmt" => p.syntax_color(SyntaxKey::Comment),
+        "fn" => p.syntax_color(SyntaxKey::Function),
+        "mth" => p.syntax_color(SyntaxKey::Method),
+        "typ" => p.syntax_color(SyntaxKey::Type),
+        "cls" => p.syntax_color(SyntaxKey::Class),
+        "nsp" => p.syntax_color(SyntaxKey::Namespace),
+        "var" => p.syntax_color(SyntaxKey::Variable),
+        "prm" => p.syntax_color(SyntaxKey::Parameter),
+        "prop" => p.syntax_color(SyntaxKey::Property),
+        "op" => p.syntax_color(SyntaxKey::Operator),
+        "punc" => p.syntax_color(SyntaxKey::Punctuation),
+        "mac" => p.syntax_color(SyntaxKey::Macro),
+        _ => return None,
+    };
+    Some(oklch_to_hex(color))
+}
+
+fn role_name(token: &str) -> String {
+    match token {
+        "bg-dim" => "bg_dim",
+        "ok" => "success",
+        "warn" => "warning",
+        "err" => "error",
+        "kw" => "keyword",
+        "str" => "string",
+        "num" => "number",
+        "con" => "constant",
+        "cmt" => "comment",
+        "fn" => "function",
+        "mth" => "method",
+        "typ" => "type",
+        "cls" => "class",
+        "nsp" => "namespace",
+        "var" => "variable",
+        "prm" => "parameter",
+        "prop" => "property",
+        "op" => "operator",
+        "punc" => "punctuation",
+        "mac" => "macro",
+        other => other,
+    }
+    .to_string()
 }
