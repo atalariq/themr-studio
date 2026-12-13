@@ -116,6 +116,86 @@ pub fn terminal_colors(p: &Palette) -> String {
     )
 }
 
+/// Kitty terminal theme. The ANSI order is the tinted-theming base24 mapping,
+/// the same one the wana generator uses: color0 is base01 so the dim black
+/// lifts off the canvas, and color15 is base07.
+pub fn kitty_conf(p: &Palette) -> String {
+    let slots = base24_slots(p);
+    let get = |key: &str| -> String {
+        slots
+            .iter()
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    };
+    let order = [
+        "base01", "base08", "base0B", "base0A", "base0D", "base0E", "base0C", "base05", "base03",
+        "base12", "base14", "base13", "base16", "base17", "base15", "base07",
+    ];
+    let mut colors = String::new();
+    for (i, slot) in order.iter().enumerate() {
+        colors.push_str(&format!("color{i}  #{}\n", get(slot)));
+    }
+    format!(
+        "# {} — kitty\nforeground            #{}\nbackground            #{}\ncursor                #{}\ncursor_text_color     #{}\nselection_foreground  #{}\nselection_background  #{}\n\n{colors}",
+        p.name,
+        get("base05"),
+        get("base00"),
+        get("base0B"),
+        get("base00"),
+        get("base05"),
+        get("base02"),
+    )
+}
+
+/// Neovim palette module in the role names `wana.nvim` consumes. The highlight
+/// groups stay in the colorscheme; this is the layer a generator feeds.
+pub fn nvim_palette(p: &Palette) -> String {
+    let slots = base24_slots(p);
+    let get = |key: &str| -> String {
+        slots
+            .iter()
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    };
+    let roles = [
+        ("bg", "base00"),
+        ("bg_dim", "base10"),
+        ("bg_alt", "base01"),
+        ("surface", "base01"),
+        ("sel", "base02"),
+        ("overlay", "base02"),
+        ("muted", "base03"),
+        ("fg_dim", "base04"),
+        ("fg", "base05"),
+        ("fg_bright", "base07"),
+        ("red", "base08"),
+        ("orange", "base09"),
+        ("yellow", "base0A"),
+        ("green", "base0B"),
+        ("cyan", "base0C"),
+        ("blue", "base0D"),
+        ("magenta", "base0E"),
+        ("brown", "base0F"),
+        ("br_red", "base12"),
+        ("br_yellow", "base13"),
+        ("br_green", "base14"),
+        ("br_cyan", "base15"),
+        ("br_blue", "base16"),
+        ("br_magenta", "base17"),
+    ];
+    let body: String = roles
+        .iter()
+        .map(|(role, slot)| format!("  {role} = \"#{}\",", get(slot)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        "-- {} — Neovim palette (role names from wana.nvim)\n-- Highlight groups stay in the colorscheme.\nreturn {{\n{body}\n}}\n",
+        p.name
+    )
+}
+
 pub fn base24_json(p: &Palette) -> String {
     let slots = base24_slots(p);
     let mut out = String::from("{\n");
@@ -205,5 +285,92 @@ mod tests {
         let hexes = chart_hexes(&p);
         assert_eq!(hexes.len(), 6);
         assert!(hexes.iter().all(|h| h.starts_with('#')));
+    }
+
+    const WANA_DARK: &str = "\
+base00: \"282828\"\n\
+base01: \"32302f\"\n\
+base02: \"3c3836\"\n\
+base03: \"a89984\"\n\
+base04: \"bdae93\"\n\
+base05: \"ebdbb2\"\n\
+base06: \"f2e5bc\"\n\
+base07: \"fbf1c7\"\n\
+base08: \"fe8b89\"\n\
+base09: \"eeb562\"\n\
+base0A: \"fabd2f\"\n\
+base0B: \"7abb87\"\n\
+base0C: \"8ec07c\"\n\
+base0D: \"80b7f0\"\n\
+base0E: \"d3869b\"\n\
+base0F: \"bb8e6e\"\n\
+base10: \"1d2021\"\n\
+base11: \"161616\"\n\
+base12: \"ffa09d\"\n\
+base13: \"ffd636\"\n\
+base14: \"8dd69c\"\n\
+base15: \"a3dc8f\"\n\
+base16: \"93d1ff\"\n\
+base17: \"f39bb3\"\n";
+
+    #[test]
+    fn imported_wana_primitives_survive_export() {
+        // base00..05 and the hue slots come back exactly. 06, 07, 10, 11 and
+        // the brights are derived by the workbench, so a hand-authored file
+        // that picks its own values there will not round-trip byte for byte.
+        let p = crate::import::import_scheme(WANA_DARK, Some("Wana Dark")).unwrap();
+        let out = crate::export::base16::base24_yaml(&p);
+        for (slot, hex) in [
+            ("base00", "282828"),
+            ("base01", "32302f"),
+            ("base02", "3c3836"),
+            ("base03", "a89984"),
+            ("base04", "bdae93"),
+            ("base05", "ebdbb2"),
+            ("base08", "fe8b89"),
+            ("base0F", "bb8e6e"),
+        ] {
+            assert!(out.contains(&format!("{slot}: \"{hex}\"")), "{slot}\n{out}");
+        }
+    }
+
+    #[test]
+    fn kitty_uses_the_tinted_theming_mapping() {
+        let p = crate::import::import_scheme(WANA_DARK, Some("Wana Dark")).unwrap();
+        let slots = base24_slots(&p);
+        let get = |key: &str| {
+            slots
+                .iter()
+                .find(|(name, _)| *name == key)
+                .unwrap()
+                .1
+                .clone()
+        };
+        let out = kitty_conf(&p);
+        assert!(
+            out.contains(&format!("color0  #{}", get("base01"))),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!("color7  #{}", get("base05"))),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!("color15  #{}", get("base07"))),
+            "{out}"
+        );
+        assert!(out.contains("background            #282828"), "{out}");
+        assert_eq!(out.lines().filter(|l| l.starts_with("color")).count(), 16);
+    }
+
+    #[test]
+    fn nvim_palette_matches_the_wana_roles() {
+        let p = crate::import::import_scheme(WANA_DARK, Some("Wana Dark")).unwrap();
+        let out = nvim_palette(&p);
+        assert!(out.contains("  bg = \"#282828\""), "{out}");
+        assert!(out.contains("  fg = \"#ebdbb2\""), "{out}");
+        assert!(out.contains("  muted = \"#a89984\""), "{out}");
+        assert!(out.contains("  fg_dim = \"#bdae93\""), "{out}");
+        assert_eq!(out.matches(" = \"#").count(), 24);
     }
 }

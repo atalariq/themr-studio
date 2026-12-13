@@ -40,7 +40,9 @@ pub fn parse_scheme(text: &str) -> Slots {
             continue;
         }
         let value = value
-            .trim()
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
             .trim_matches('"')
             .trim_matches('\'')
             .trim_start_matches('#')
@@ -152,6 +154,14 @@ mod tests {
         assert_eq!(slots.len(), 2);
         assert_eq!(slots["base00"], "282828");
         assert_eq!(slots["base05"], "ebdbb2");
+    }
+
+    #[test]
+    fn ignores_a_trailing_comment_after_the_value() {
+        let slots =
+            parse_scheme("palette:\n  base00: \"282828\"  # bg\n  base08: #fe8b89  # red\n");
+        assert_eq!(slots["base00"], "282828");
+        assert_eq!(slots["base08"], "fe8b89");
     }
 
     #[test]

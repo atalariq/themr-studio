@@ -58,6 +58,12 @@ fn css_name(p: &Palette) -> String {
 fn terminal_name(p: &Palette) -> String {
     format!("{}-{}.terminal.conf", slug(&p.name), p.mode.as_str())
 }
+fn kitty_name(p: &Palette) -> String {
+    format!("{}-{}.kitty.conf", slug(&p.name), p.mode.as_str())
+}
+fn nvim_name(p: &Palette) -> String {
+    format!("{}-{}.nvim.lua", slug(&p.name), p.mode.as_str())
+}
 fn native_name(p: &Palette) -> String {
     format!("{}-{}.themr.json", slug(&p.name), p.mode.as_str())
 }
@@ -88,6 +94,12 @@ fn render_css(p: &Palette, _: &str) -> String {
 }
 fn render_terminal(p: &Palette, _: &str) -> String {
     targets::terminal_colors(p)
+}
+fn render_kitty(p: &Palette, _: &str) -> String {
+    targets::kitty_conf(p)
+}
+fn render_nvim(p: &Palette, _: &str) -> String {
+    targets::nvim_palette(p)
 }
 fn render_design(p: &Palette, notes: &str) -> String {
     docs::design_md(p, notes)
@@ -143,6 +155,20 @@ pub const TARGETS: &[Target] = &[
         render: render_terminal,
     },
     Target {
+        id: "kitty",
+        label: "kitty",
+        language: "txt",
+        filename: kitty_name,
+        render: render_kitty,
+    },
+    Target {
+        id: "nvim",
+        label: "Neovim palette (Lua)",
+        language: "lua",
+        filename: nvim_name,
+        render: render_nvim,
+    },
+    Target {
         id: "design",
         label: "DESIGN.md",
         language: "md",
@@ -191,7 +217,7 @@ mod tests {
     #[test]
     fn registers_every_target_with_a_filename_and_a_render() {
         let p = preset("Wana Dark").unwrap();
-        assert_eq!(TARGETS.len(), 9);
+        assert_eq!(TARGETS.len(), 11);
         for t in TARGETS {
             let name = filename_for(t.id, &p).unwrap();
             assert!(
@@ -199,7 +225,8 @@ mod tests {
                     || name.ends_with(".yaml")
                     || name.ends_with(".json")
                     || name.ends_with(".md")
-                    || name.ends_with(".conf"),
+                    || name.ends_with(".conf")
+                    || name.ends_with(".lua"),
                 "{} -> {name}",
                 t.id
             );
