@@ -80,12 +80,16 @@ Binaryen. Trunk manages wasm-bindgen itself.
 
 ## Scope discipline
 
-MVP/P0 and the local MCP/CLI are complete. P1 work is listed in the PRD:
-spacing/motion editing controls, editor file switching, docs TOC anchors, CVD
-simulation, share URL, CSS/shadcn import, the remaining terminal configs, studio
-DTCG export, real editor theme exports, and the remaining accessibility pass.
+MVP/P0, the local MCP/CLI and P1 are complete; the PRD §4.2 list is empty. The
+owner then cut the surface: the export set is base16, base24 (YAML and JSON),
+DESIGN.md, PROMPT.md and the native file, and importing CSS/shadcn, editor file
+switching, docs TOC anchors, DTCG, editor theme exports and the light/dark pair
+are cancelled rather than pending (PRD §8). README and the PRD agree on all of
+it, including the export count.
+
 Do not start post-MVP work (remote MCP, accounts, AI generation, marketplace)
-without the owner changing the PRD.
+without the owner changing the PRD. Do not add an export target back without
+reopening decision 17.
 
 Keep changes inside the named scope. An owner-approved brief that names this
 checkout, base, local branch, write paths and acceptance covers checks, fixes,

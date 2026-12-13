@@ -82,16 +82,16 @@ palette staying the source of truth across all of it.
 Measured release build: **337.7 KiB gzip** total (wasm 320.7 KiB, JS 7.0 KiB,
 CSS 9.3 KiB, HTML 0.7 KiB).
 
-### 4.2 Remaining — P1 (in order)
+### 4.2 Remaining — P1
 
-1. **Light + dark as a pair** in one palette (see §7.4); the schema already
-   carries a slot map and preserves unknown top-level keys. This is the only P1
-   item left, and it changes the palette model rather than adding an export.
+**Empty.** P1 closed on 2026-12-13.
 
 Cancelled by the owner, recorded in §8: importing CSS custom properties or
 shadcn hsl, editor file switching plus docs TOC anchors, the CSS, shadcn and
-terminal-config exports, the studio DTCG export, and the editor theme export.
-The last two would each have added a seventh export target.
+terminal-config exports, the studio DTCG export, the editor theme export, and the
+light/dark pair. The export cancellations would each have added a seventh target;
+the pair would have changed the palette model without improving any of the six
+files that leave the workbench.
 
 ### 4.3 Explicitly post-MVP (do not build)
 
@@ -213,21 +213,23 @@ chip shows the stored field while the chrome follows measured lightness. The
 overscroll backdrop on mobile keeps the neutral fallback colour, because the
 palette variables live on the `.studio` wrapper rather than the document root.
 
-### 7.4 Deferred model decisions
+### 7.4 Model decisions that stay closed
 
-The light/dark pair model is deferred to P1; schema v1 is single-ramp but carries
-the optional slot map/passthrough and preserves unknown top-level keys, so a
-`pair` object still lands without a v2.
+The light/dark pair was cancelled, not deferred: schema v1 is single-ramp, and
+since every remaining export is single-mode, a pair would only save clicks inside
+the workbench. A palette still carries the optional slot map/passthrough and
+preserves unknown top-level keys, so an imported document with a `pair` object
+lands and round-trips without a v2 — the workbench just does not edit it.
 
 ## 8. Resolved decisions
 
 1. **Native format:** own schema `themr.palette/1`; Wana's `gen.py` ships Tokens
-   Studio + DTCG artifacts; the studio DTCG target remains P1.
+   Studio + DTCG artifacts. The studio DTCG target was cancelled (§8.18).
 2. **Preset licensing:** hex values are not copyrightable; every row still names
    upstream + licence + pinned commit in `LICENSES.md`. GPL Material and
    commercially licensed Monokai Pro are excluded. Wana Dark/Light are
    project-original slot tables.
-3. **Light/dark pair:** deferred; see §7.4.
+3. **Light/dark pair:** cancelled in v0.6 planning; see §7.4 and §8.19.
 4. **Project name:** "themr studio" product, `themr-studio` repo. Domain TBD.
 5. **Local agent integration:** one `themr` binary with CLI subcommands and a
    stdio MCP server. Read/compute only; no hosting.
@@ -264,6 +266,10 @@ the optional slot map/passthrough and preserves unknown top-level keys, so a
 18. **No seventh target:** the studio DTCG export and the editor theme export are
     cancelled. Each would have added one more file to the six, and the owner
     chose the smaller surface. Reopening either means reopening decision 17.
+19. **No light/dark pair:** cancelled. All six exports are single-mode, so a pair
+    would improve only in-app convenience at the cost of the palette model and
+    the byte-identical round-trip. A `pair` key imported from elsewhere still
+    survives through the preserved unknown keys.
 
 ## 9. Next session entry point
 
@@ -281,5 +287,5 @@ Edit** (Admin for the very first create), and set `CLOUDFLARE_API_TOKEN` plus
 `CLOUDFLARE_ACCOUNT_ID` repo secrets. Then push to `main` (or run the deploy
 workflow manually). The site is served at
 `https://themr-studio.<subdomain>.workers.dev` from `wrangler.jsonc`
-(assets-only, SPA fallback; static requests are free). See §4.2 for the remaining
-P1 work.
+(assets-only, SPA fallback; static requests are free). P1 is closed; §4.2 lists
+what was cancelled and §8 records why.
