@@ -155,6 +155,7 @@ pub fn design_md(p: &Palette, notes: &str) -> String {
         notes
     };
     let foundations = foundations_md(p);
+    let accent = p.semantic.accent.as_str();
 
     format!(
         "# {name} — design foundation ({mode})
@@ -165,9 +166,9 @@ OKLCH values, not from the rounded hex.
 
 ## Philosophy
 
-Warm, earthy, and calm: a canvas that reads as soil or paper, text like aged
-paper, and one green as the identity. Character comes from hue, not from
-saturation. Built for long sessions in front of a screen.
+The identity comes from the accent mapping, which points at `{accent}` here.
+Character comes from hue, not from saturation; the neutral ramp is where the
+canvas gets its temperature.
 
 ## Primitives
 
@@ -259,6 +260,7 @@ pub fn prompt_md(p: &Palette, notes: &str) -> String {
         format!("\n## Decisions already made\n\n{notes}\n")
     };
     let foundations = foundations_md(p);
+    let accent = p.semantic.accent.as_str();
 
     format!(
         "# Work order — implement {name} ({mode})
@@ -268,7 +270,7 @@ Do not invent colours, and do not \"improve\" a token unless the task says so.
 
 ## Context
 
-- Warm, earthy foundation; one green carries the identity.
+- The accent mapping carries the identity: `{accent}`.
 - OKLCH is canonical. Hex is only for targets that cannot parse `oklch()`.
 - Balance matters more than maximum contrast: this is meant for long sessions.
 
@@ -341,6 +343,17 @@ If a pair falls under 4.5:1 for normal text, fix lightness, not chroma.
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_brief_names_the_hue_the_accent_points_at() {
+        let mut p = crate::presets::preset("Wana Dark").unwrap();
+        p.semantic.accent = crate::model::HueKey::Blue;
+        for target in ["design", "prompt"] {
+            let doc = crate::export::render_target(target, &p, "").unwrap();
+            assert!(doc.contains("`blue`"), "{target}: {doc}");
+            assert!(!doc.contains("one green"), "{target} kept the old claim");
+        }
+    }
     use crate::model::{HueKey, semantic_role, syntax_role, text_role};
     use crate::presets::preset;
 

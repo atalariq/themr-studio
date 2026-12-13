@@ -228,16 +228,26 @@ pub fn palette_from_slots_with_map(
     })
 }
 
+/// The scheme's own `name:` line, so an imported file arrives under the name
+/// somebody gave it instead of "Imported scheme".
+fn scheme_name(text: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("name:")?;
+        let value = value.trim().trim_matches('"').trim_matches('\'');
+        (!value.is_empty()).then(|| value.to_string())
+    })
+}
+
 pub fn import_scheme(text: &str, name: Option<&str>) -> Result<Palette, ImportError> {
     let slots = parse_scheme(text);
     if slots.is_empty() {
         return Err(ImportError("no base00..base0F keys found".into()));
     }
-    palette_from_slots_with_map(
-        &slots,
-        &parse_slot_map(text),
-        name.unwrap_or("Imported scheme"),
-    )
+    let name = name
+        .map(str::to_string)
+        .or_else(|| scheme_name(text))
+        .unwrap_or_else(|| "Imported scheme".into());
+    palette_from_slots_with_map(&slots, &parse_slot_map(text), &name)
 }
 
 /// Kept public for the UI: the syntax fallback table in one place.
@@ -252,6 +262,28 @@ pub fn fallback_example() -> (HueKey, TextKey, SyntaxTarget) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const NAMED_SCHEME: &str = "\n\
+system: \"base16\"\n\
+name: \"Wana Light\"\n\
+variant: \"light\"\n\
+base00: \"f2e5bc\"\n\
+base01: \"ebdbb2\"\n\
+base02: \"d5c4a1\"\n\
+base03: \"bdae93\"\n\
+base04: \"a89984\"\n\
+base05: \"665c54\"\n\
+base08: \"9d0006\"\n\
+base0B: \"79740e\"\n\
+base0D: \"076678\"\n";
+
+    #[test]
+    fn an_imported_scheme_keeps_its_own_name() {
+        let p = import_scheme(NAMED_SCHEME, None).unwrap();
+        assert_eq!(p.name, "Wana Light");
+        let named = import_scheme(NAMED_SCHEME, Some("Mine")).unwrap();
+        assert_eq!(named.name, "Mine", "an explicit name wins");
+    }
 
     #[test]
     fn a_trailing_comment_does_not_eat_a_slot_name() {
