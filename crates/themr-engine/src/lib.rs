@@ -23,7 +23,10 @@ pub use color::{
 };
 pub use export::{TARGETS, Target, filename_for, render_target, target, targets};
 pub use history::{HISTORY_LIMIT, History, can_redo, can_undo, commit, create_history, redo, undo};
-pub use import::{ImportError, import_scheme, palette_from_slots, parse_scheme};
+pub use import::{
+    ImportError, SlotMap, Slots, import_scheme, palette_from_slots, palette_from_slots_with_map,
+    parse_scheme, parse_slot_map,
+};
 pub use model::{
     HueKey, Mode, NeutralKey, Palette, PrimitiveKey, ResolvableKey, SemanticKey, SyntaxKey,
     SyntaxTarget, TextKey,

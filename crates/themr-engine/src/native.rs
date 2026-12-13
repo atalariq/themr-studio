@@ -100,6 +100,23 @@ mod tests {
     }
 
     #[test]
+    fn round_trip_keeps_the_slot_map_and_passthrough() {
+        let p = preset("Wana Dark").unwrap();
+        assert!(!p.slot_map.is_empty() && !p.passthrough.is_empty());
+        let back = from_native_json(&to_native_json(&p)).unwrap();
+        assert_eq!(back.slot_map, p.slot_map);
+        assert_eq!(back.passthrough, p.passthrough);
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn a_generic_palette_writes_neither_slot_key() {
+        let text = to_native_json(&preset("Nord").unwrap());
+        assert!(!text.contains("slot_map"), "{text}");
+        assert!(!text.contains("passthrough"), "{text}");
+    }
+
+    #[test]
     fn rejects_a_foreign_schema() {
         let text = r#"{"schema":"other/1","name":"x","mode":"dark"}"#;
         assert!(from_native_json(text).is_err());

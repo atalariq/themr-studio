@@ -15,6 +15,12 @@ fn hex(o: Oklch) -> String {
 /// "lightest"), so they are derived from body text. overlay and border have no
 /// slot at all; base16 simply cannot carry a five-step neutral ramp.
 pub fn base16_slots(p: &Palette) -> Vec<(&'static str, String)> {
+    let mut slots = derived_base16(p);
+    apply_slot_decisions(p, &mut slots);
+    slots
+}
+
+fn derived_base16(p: &Palette) -> Vec<(&'static str, String)> {
     let dir = p.mode.direction();
     vec![
         ("base00", hex(p.neutral.bg)),
@@ -38,8 +44,14 @@ pub fn base16_slots(p: &Palette) -> Vec<(&'static str, String)> {
 
 /// base24 adds a darker pair for the canvas and six bright ANSI colours.
 pub fn base24_slots(p: &Palette) -> Vec<(&'static str, String)> {
+    let mut slots = derived_base24(p);
+    apply_slot_decisions(p, &mut slots);
+    slots
+}
+
+fn derived_base24(p: &Palette) -> Vec<(&'static str, String)> {
     let dir = p.mode.direction();
-    let mut slots = base16_slots(p);
+    let mut slots = derived_base16(p);
     slots.push(("base10", hex(shift_l(p.neutral.bg, -0.04 * dir))));
     slots.push(("base11", hex(shift_l(p.neutral.bg, -0.08 * dir))));
     slots.push(("base12", hex(shift_l(p.hues.red, 0.06 * dir))));
@@ -51,7 +63,57 @@ pub fn base24_slots(p: &Palette) -> Vec<(&'static str, String)> {
     slots
 }
 
-fn scheme_yaml(system: &str, p: &Palette, slots: &[(&'static str, String)]) -> String {
+/// A slot-mapped palette writes each named role into the exact slot it came
+/// from, then restores the slots no role claimed. That is what makes an
+/// imported Wana file export byte for byte; a generic palette has neither map
+/// and keeps its derived slots.
+fn apply_slot_decisions(p: &Palette, slots: &mut [(&'static str, String)]) {
+    for (role, slot) in &p.slot_map {
+        if let (Some(value), Some(at)) = (role_hex(p, role), slot_index(slots, slot)) {
+            slots[at].1 = value;
+        }
+    }
+    for (slot, value) in &p.passthrough {
+        if let Some(at) = slot_index(slots, slot) {
+            slots[at].1 = value.clone();
+        }
+    }
+}
+
+fn slot_index(slots: &[(&'static str, String)], slot: &str) -> Option<usize> {
+    slots.iter().position(|(key, _)| *key == slot)
+}
+
+/// The current hex of a token a slot map may name.
+fn role_hex(p: &Palette, role: &str) -> Option<String> {
+    Some(hex(match role {
+        "bg" => p.neutral.bg,
+        "bg_dim" => p.neutral.bg_dim,
+        "surface" => p.neutral.surface,
+        "overlay" => p.neutral.overlay,
+        "border" => p.neutral.border,
+        "text" => p.text.text,
+        "muted" => p.text.muted,
+        "faint" => p.text.faint,
+        "red" => p.hues.red,
+        "orange" => p.hues.orange,
+        "yellow" => p.hues.yellow,
+        "green" => p.hues.green,
+        "cyan" => p.hues.cyan,
+        "blue" => p.hues.blue,
+        "purple" => p.hues.purple,
+        "magenta" => p.hues.magenta,
+        "brown" => p.hues.brown,
+        _ => return None,
+    }))
+}
+
+fn scheme_yaml(
+    system: &str,
+    p: &Palette,
+    slots: &[(&'static str, String)],
+    with_slot_map: bool,
+) -> String {
     let mut out = String::new();
     out.push_str(&format!("system: \"{system}\"\n"));
     out.push_str(&format!("name: \"{}\"\n", p.name));
@@ -60,17 +122,25 @@ fn scheme_yaml(system: &str, p: &Palette, slots: &[(&'static str, String)]) -> S
     for (key, value) in slots {
         out.push_str(&format!("{key}: \"{value}\"\n"));
     }
+    if with_slot_map && !p.slot_map.is_empty() {
+        out.push_str("slot_map:\n");
+        for (role, slot) in &p.slot_map {
+            out.push_str(&format!("  {role}: {slot}\n"));
+        }
+    }
     out
 }
 
 pub fn base16_yaml(p: &Palette) -> String {
     let slots = base16_slots(p);
-    scheme_yaml("base16", p, &slots)
+    // base16 consumers read a flat map of sixteen keys; the slot map only
+    // rides along in base24, where themr owns both ends of the round trip.
+    scheme_yaml("base16", p, &slots, false)
 }
 
 pub fn base24_yaml(p: &Palette) -> String {
     let slots = base24_slots(p);
-    scheme_yaml("base24", p, &slots)
+    scheme_yaml("base24", p, &slots, true)
 }
 
 /// ANSI 16 as a flat hex list: black, six hues, white, then the brights.
@@ -125,7 +195,8 @@ mod tests {
 
     #[test]
     fn puts_the_canvas_in_base00_and_body_text_in_base05() {
-        let p = preset("Wana Dark").unwrap();
+        // A generic preset: a slot-mapped one may point base03 at its own token.
+        let p = preset("Gruvbox Dark").unwrap();
         let slots = base16_slots(&p);
         assert_eq!(slots[0].1, hex(p.neutral.bg));
         assert_eq!(slots[5].1, hex(p.text.text));

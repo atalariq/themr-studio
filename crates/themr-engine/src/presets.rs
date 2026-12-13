@@ -2,15 +2,16 @@
 //!
 //! Each is one reading of an existing scheme mapped onto this token model, not a
 //! byte-for-byte extraction: the hue names are ours, the hex values are theirs.
-//! Seven are hand-tuned and predate the catalogue; the rest are built from
-//! upstream base16 slots pinned in `presets_data.rs` and documented in
-//! `LICENSES.md`. Treat them as a place to start, then edit.
+//! Six are hand-tuned and predate the catalogue, two are Wana (project-original
+//! base24 slot tables), and the rest are built from upstream base16 slots pinned
+//! in `presets_data.rs` and documented in `LICENSES.md`. Treat them as a place to
+//! start, then edit.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use crate::color::{Oklch, hex_to_oklch};
-use crate::import::shift_l;
+use crate::import::{SlotMap, Slots, palette_from_slots_with_map, shift_l};
 use crate::model::{Hues, Mode, Neutral, Palette, Semantic, Syntax, Text};
 
 mod data {
@@ -18,6 +19,46 @@ mod data {
 }
 
 pub const DEFAULT_PRESET: &str = "Wana Dark";
+
+/// The slots Wana's own generator reads each token from. `faint` and `border`
+/// are derived, and `purple` is unmapped: `base0E` belongs to `magenta` alone, so
+/// editing magenta moves the slot.
+const WANA_SLOT_MAP: &[(&str, &str)] = &[
+    ("bg", "base00"),
+    ("bg_dim", "base10"),
+    ("surface", "base01"),
+    ("overlay", "base02"),
+    ("text", "base05"),
+    ("muted", "base03"),
+    ("red", "base08"),
+    ("orange", "base09"),
+    ("yellow", "base0A"),
+    ("green", "base0B"),
+    ("cyan", "base0C"),
+    ("blue", "base0D"),
+    ("magenta", "base0E"),
+    ("brown", "base0F"),
+];
+
+/// The exact 24 base24 slots, in slot order: base00..base0F then base10..base17.
+const WANA: &[(&str, [&str; 24])] = &[
+    (
+        "Wana Dark",
+        [
+            "282828", "32302f", "3c3836", "a89984", "bdae93", "ebdbb2", "f2e5bc", "fbf1c7",
+            "fe8b89", "eeb562", "fabd2f", "7abb87", "8ec07c", "80b7f0", "d3869b", "bb8e6e",
+            "1d2021", "161616", "ffa09d", "ffd636", "8dd69c", "a3dc8f", "93d1ff", "f39bb3",
+        ],
+    ),
+    (
+        "Wana Light",
+        [
+            "fffcf0", "f2f0e5", "e6e4d9", "6e6d68", "878580", "100f0f", "1c1b1a", "282726",
+            "bc4039", "9a5f00", "956c00", "2d6e3f", "218078", "1c6aae", "a02f6f", "8a6240",
+            "e1ddc9", "d4cfb8", "a61619", "805300", "015826", "006a62", "00529b", "8a0059",
+        ],
+    ),
+];
 
 struct HexPreset {
     name: &'static str,
@@ -85,17 +126,6 @@ const HAND_TUNED: &[HexPreset] = &[
         syntax: Syntax::gruvbox(),
     },
     HexPreset {
-        name: "Wana Dark",
-        mode: Mode::Dark,
-        neutral: ["282828", "161310", "32302f", "3c3836", "4b4644"],
-        text: ["ebdbb2", "a89984", "7d7167"],
-        hues: [
-            "fe8b89", "eeb562", "fabd2f", "7abb87", "8ec07c", "80b7f0", "d3869b", "d3869b",
-            "bb8e6e",
-        ],
-        syntax: Syntax::gruvbox(),
-    },
-    HexPreset {
         name: "Flexoki Light",
         mode: Mode::Light,
         neutral: ["fffcf0", "f2f0e5", "f2f0e5", "e6e4d9", "d8d6cc"],
@@ -107,6 +137,19 @@ const HAND_TUNED: &[HexPreset] = &[
         syntax: Syntax::gruvbox(),
     },
 ];
+
+fn wana(name: &str, slots: &[&str; 24]) -> Palette {
+    let slots: Slots = slots
+        .iter()
+        .enumerate()
+        .map(|(i, hex)| (format!("base{i:02X}"), (*hex).to_string()))
+        .collect();
+    let slot_map: SlotMap = WANA_SLOT_MAP
+        .iter()
+        .map(|(role, slot)| ((*role).to_string(), (*slot).to_string()))
+        .collect();
+    palette_from_slots_with_map(&slots, &slot_map, name).expect("wana ships all 24 slots")
+}
 
 fn oklch(hex: &str) -> Oklch {
     hex_to_oklch(hex)
@@ -148,6 +191,8 @@ fn build(
         },
         semantic: Semantic::default_mapping(),
         syntax,
+        slot_map: BTreeMap::new(),
+        passthrough: BTreeMap::new(),
     }
 }
 
@@ -199,6 +244,8 @@ fn from_scheme(name: &str, mode: Mode, slots: &[(&str, &str); 16], hue_slots: &[
         },
         semantic: Semantic::default_mapping(),
         syntax: Syntax::gruvbox(),
+        slot_map: BTreeMap::new(),
+        passthrough: BTreeMap::new(),
     }
 }
 
@@ -208,6 +255,7 @@ fn names() -> &'static [&'static str] {
         HAND_TUNED
             .iter()
             .map(|p| p.name)
+            .chain(WANA.iter().map(|(name, _)| *name))
             .chain(data::SCHEMES.iter().map(|(name, _, _, _)| *name))
             .collect()
     })
@@ -218,6 +266,9 @@ pub fn preset_names() -> &'static [&'static str] {
 }
 
 pub fn preset(name: &str) -> Option<Palette> {
+    if let Some((wana_name, slots)) = WANA.iter().find(|(n, _)| *n == name) {
+        return Some(wana(wana_name, slots));
+    }
     if let Some(p) = HAND_TUNED.iter().find(|p| p.name == name) {
         return Some(build(
             p.name,
@@ -249,11 +300,44 @@ pub fn all_presets() -> Vec<Palette> {
 mod tests {
     use super::*;
     use crate::color::{in_gamut, oklch_to_linear};
+    use crate::export::base16::{base24_slots, base24_yaml};
+
+    /// Nord is not slot-mapped, so this is the derived export it has always had.
+    const NORD_BASE24: &str = "\
+system: \"base24\"
+name: \"Nord\"
+author: \"themr studio\"
+variant: \"dark\"
+base00: \"2e3440\"
+base01: \"3b4252\"
+base02: \"434c5e\"
+base03: \"4c566a\"
+base04: \"d8dee9\"
+base05: \"e5e9f0\"
+base06: \"f2f6fd\"
+base07: \"ffffff\"
+base08: \"bf616a\"
+base09: \"d08770\"
+base0A: \"ebcb8b\"
+base0B: \"a3be8c\"
+base0C: \"88c0d0\"
+base0D: \"81a1c1\"
+base0E: \"b48ead\"
+base0F: \"d08770\"
+base10: \"242a36\"
+base11: \"1b202b\"
+base12: \"d3737c\"
+base13: \"ffdf9e\"
+base14: \"b6d19f\"
+base15: \"9bd3e4\"
+base16: \"93b4d4\"
+base17: \"c7a0c0\"
+";
 
     #[test]
-    fn ships_twenty_five_distinct_presets() {
+    fn ships_twenty_six_distinct_presets() {
         let names = preset_names();
-        assert_eq!(names.len(), 25);
+        assert_eq!(names.len(), 26);
         let mut sorted = names.to_vec();
         sorted.sort_unstable();
         sorted.dedup();
@@ -263,6 +347,69 @@ mod tests {
     #[test]
     fn default_preset_exists() {
         assert!(preset(DEFAULT_PRESET).is_some());
+    }
+
+    #[test]
+    fn the_default_preset_is_wana_dark() {
+        let p = preset(DEFAULT_PRESET).unwrap();
+        assert_eq!(p.name, "Wana Dark");
+        assert_eq!(p.mode, Mode::Dark);
+    }
+
+    #[test]
+    fn wana_presets_export_all_twenty_four_slots() {
+        for (name, table) in WANA {
+            let slots = crate::export::base16::base24_slots(&preset(name).unwrap());
+            assert_eq!(slots.len(), 24, "{name}");
+            for (i, hex) in table.iter().enumerate() {
+                let slot = format!("base{i:02X}");
+                assert_eq!(slots[i].0, slot.as_str(), "{name}");
+                assert_eq!(&slots[i].1, hex, "{name} {slot}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_generic_preset_keeps_its_derived_export() {
+        let p = preset("Nord").unwrap();
+        assert!(p.slot_map.is_empty());
+        assert!(p.passthrough.is_empty());
+        assert_eq!(base24_yaml(&p), NORD_BASE24);
+    }
+
+    fn slot_hex_of(c: Oklch) -> String {
+        crate::color::oklch_to_hex(c)
+            .trim_start_matches('#')
+            .to_string()
+    }
+
+    #[test]
+    fn faint_stands_off_muted_in_the_wana_presets() {
+        for (name, _) in WANA {
+            let p = preset(name).unwrap();
+            assert_ne!(p.text.faint, p.text.muted, "{name}");
+            assert!(in_gamut(oklch_to_linear(p.text.faint), 1e-6), "{name}");
+            match p.mode {
+                Mode::Dark => assert!(p.text.faint.l < p.text.muted.l, "{name}"),
+                Mode::Light => assert!(p.text.faint.l > p.text.muted.l, "{name}"),
+            }
+        }
+    }
+
+    #[test]
+    fn magenta_owns_base0e_in_the_shipped_map() {
+        let mut p = preset("Wana Dark").unwrap();
+        assert_eq!(
+            p.slot_map.get("magenta").map(String::as_str),
+            Some("base0E")
+        );
+        assert_eq!(p.slot_map.get("purple"), None);
+
+        p.hues.magenta = Oklch::new(0.62, 0.12, 350.0);
+        assert_eq!(base24_slots(&p)[14].1, slot_hex_of(p.hues.magenta));
+
+        p.hues.purple = Oklch::new(0.55, 0.18, 300.0);
+        assert_eq!(base24_slots(&p)[14].1, slot_hex_of(p.hues.magenta));
     }
 
     #[test]

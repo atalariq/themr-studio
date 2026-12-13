@@ -24,7 +24,8 @@ neighbour; it does not invent a colour. See `crates/themr-engine/src/presets_dat
 | Dracula | [dracula/dracula-theme](https://github.com/dracula/dracula-theme) | MIT | `dracula.yaml` |
 | Flexoki Dark | [kepano/flexoki](https://github.com/kepano/flexoki) | MIT | `flexoki-dark.yaml` |
 | Flexoki Light | [kepano/flexoki](https://github.com/kepano/flexoki) | MIT | `flexoki-light.yaml` |
-| Wana Dark | project original (this repository) | MIT | hand-tuned, not from upstream |
+| Wana Dark | project original (this repository) | MIT | authored here: 24-slot table plus the wana slot map |
+| Wana Light | project original (this repository) | MIT | authored here: 24-slot table plus the wana slot map |
 | Nord | [nordtheme/nord](https://github.com/nordtheme/nord) | MIT | `nord.yaml` |
 | Tokyo Night | [folke/tokyonight.nvim](https://github.com/folke/tokyonight.nvim) | Apache-2.0 | `tokyo-night-dark.yaml` |
 | Tokyo Night Storm | [folke/tokyonight.nvim](https://github.com/folke/tokyonight.nvim) | Apache-2.0 | `tokyo-night-storm.yaml` |

@@ -6,6 +6,12 @@
 //!
 //! A semantic token has no colour of its own. It points at a hue. That is what
 //! makes a palette portable: swap the mapping, keep the geometry.
+//!
+//! A palette that came from a slot-mapped scheme also carries a `slot_map`:
+//! editing a mapped token rewrites its base slot, while `passthrough` slots are
+//! kept exactly as imported.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -203,6 +209,14 @@ pub struct Palette {
     pub hues: Hues,
     pub semantic: Semantic,
     pub syntax: Syntax,
+    /// Token role -> base slot, for schemes that say which slot carries which
+    /// token. Empty for generic palettes, which derive their slots instead.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub slot_map: BTreeMap<String, String>,
+    /// Imported slots the map does not consume, kept so export returns them as
+    /// they arrived.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub passthrough: BTreeMap<String, String>,
 }
 
 impl Neutral {
