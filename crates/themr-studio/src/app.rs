@@ -94,6 +94,12 @@ pub fn App() -> impl IntoView {
     let settings_open = RwSignal::new(false);
     let type_open = RwSignal::new(false);
     let inspect = RwSignal::new(false);
+    // A palette that arrived in the link fragment, held until the owner says
+    // load it. Opening a link never replaces the working palette on its own.
+    let shared = RwSignal::new(crate::share_link::take_shared());
+    // The name a shared palette carries, so the preset select shows it instead
+    // of going blank on a name it does not know.
+    let shared_name = RwSignal::new(None::<String>);
     let preset_options = {
         let mut names = preset_names().to_vec();
         names.sort_by_key(|name| name.to_lowercase());
@@ -158,6 +164,7 @@ pub fn App() -> impl IntoView {
 
     let load_preset = move |ev| {
         let name = event_target_value(&ev);
+        shared_name.set(None);
         if let Some(custom) = storage::load(&name) {
             studio.commit(custom);
             studio.say(format!("loaded {name}"));
@@ -225,6 +232,33 @@ pub fn App() -> impl IntoView {
         studio.say(format!("saved {name}"));
     };
 
+    let do_share = move |_| {
+        let palette = studio.palette_untracked();
+        match crate::share_link::share_link(&palette) {
+            Some(url) => wasm_bindgen_futures::spawn_local(async move {
+                if write_clipboard(&url).await {
+                    studio.say("link copied — it carries this palette");
+                } else {
+                    studio.say("clipboard blocked — copy the address bar");
+                }
+            }),
+            None => studio.say("could not read the address"),
+        }
+    };
+
+    let load_shared = move |_| {
+        let Some(palette) = shared.get_untracked() else {
+            return;
+        };
+        let name = palette.name.clone();
+        shared_name.set(Some(name.clone()));
+        studio.commit(palette);
+        shared.set(None);
+        studio.say(format!("loaded {name} from the link"));
+    };
+
+    let dismiss_shared = move |_| shared.set(None);
+
     view! {
         <div class="studio" style=move || chrome_style.get()>
             <header>
@@ -277,6 +311,25 @@ pub fn App() -> impl IntoView {
                                 .collect_view()
                         }}
                     </optgroup>
+                    {move || {
+                        let name = palette.get().name;
+                        let known = preset_options.iter().any(|preset| *preset == name)
+                            || saved.get().contains(&name);
+                        if known {
+                            return None;
+                        }
+                        let suffix = if shared_name.get().as_deref() == Some(name.as_str()) {
+                            " (shared)"
+                        } else {
+                            ""
+                        };
+                        let selected_name = name.clone();
+                        Some(view! {
+                            <option value=selected_name.clone() selected=true>
+                                {format!("{selected_name}{suffix}")}
+                            </option>
+                        })
+                    }}
                 </select>
 
                 <button
@@ -310,6 +363,7 @@ pub fn App() -> impl IntoView {
                 </button>
             </header>
 
+            <div class="warn-stack">
             <Show when=move || chrome_warn.get().is_some()>
                 <div class="chrome-warn" role="status">
                     <span>
@@ -330,6 +384,28 @@ pub fn App() -> impl IntoView {
                     </button>
                 </div>
             </Show>
+
+            <Show when=move || shared.get().is_some()>
+                <div class="share-banner" role="status">
+                    <Icon name="external"/>
+                    <span>
+                        {move || {
+                            shared
+                                .get()
+                                .map(|p| format!("This link carries the palette \"{}\".", p.name))
+                                .unwrap_or_default()
+                        }}
+                    </span>
+                    <button type="button" class="btn" on:click=load_shared>"Load it"</button>
+                    <button
+                        type="button"
+                        class="btn"
+                        aria-label="Dismiss the shared palette"
+                        on:click=dismiss_shared
+                    >"Dismiss"</button>
+                </div>
+            </Show>
+            </div>
 
             <TokenRail studio/>
 
@@ -509,6 +585,7 @@ pub fn App() -> impl IntoView {
                         <button type="button" class="btn" on:click=copy>"Copy"</button>
                         <button type="button" class="btn" on:click=download>"Download"</button>
                     </div>
+                    <button type="button" class="btn" on:click=do_share>"Share link"</button>
                     <textarea readonly rows="8" prop:value=move || output.get()></textarea>
                     <label class="sub notes-label" for="notes">"Notes → DESIGN.md / PROMPT.md"</label>
                     <textarea

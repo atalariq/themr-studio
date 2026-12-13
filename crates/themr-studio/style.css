@@ -102,8 +102,9 @@ select {
   max-width: 100%;
 }
 
+.warn-stack { grid-area: warn; display: flex; flex-direction: column; }
+
 .chrome-warn {
-  grid-area: warn;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -114,6 +115,21 @@ select {
   border-bottom: 1px solid color-mix(in oklch, var(--ui-danger) 40%, var(--ui-border));
 }
 .chrome-warn .btn { margin-left: auto; padding: 5px 9px; }
+
+.share-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  font: 11.5px/1.5 var(--mono);
+  color: var(--ui-text);
+  background: color-mix(in oklch, var(--ui-accent) 12%, var(--ui-panel));
+  border-bottom: 1px solid color-mix(in oklch, var(--ui-accent) 38%, var(--ui-border));
+}
+.share-banner .icon { flex: none; width: 14px; height: 14px; }
+.share-banner span { min-width: 0; }
+.share-banner .btn:first-of-type { margin-left: auto; }
+.share-banner .btn { padding: 5px 9px; }
 
 .rail {
   grid-area: rail;

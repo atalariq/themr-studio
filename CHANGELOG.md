@@ -11,6 +11,10 @@ Semantic Versioning.
   use the palette values and skip these transitions when reduced motion is on.
 - Simulate protanopia, deuteranopia, and tritanopia in any preview scene without
   changing the palette, checks, or exports.
+- Share a palette as a link: the snapshot rides in the URL fragment, opening
+  one offers to load instead of replacing the working palette, and the
+  fragment is cleared once read. A palette named outside the built-in presets
+  now appears in the preset select as "(shared)" instead of leaving it blank.
 
 ## [0.5.0] - 2026-12-13
 

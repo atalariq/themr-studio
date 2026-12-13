@@ -2,6 +2,7 @@ mod app;
 mod chrome;
 mod components;
 mod role_help;
+mod share_link;
 mod state;
 mod storage;
 

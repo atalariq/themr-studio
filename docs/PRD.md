@@ -72,6 +72,7 @@ palette staying the source of truth across all of it.
 | CLI/MCP | `themr` binary: `list`, `show`, `audit`, `fix`, `export`, `import`, `compare`, and a stdio MCP server with seven read/compute tools; 30 tests |
 | Guide | In-app guide, first-run welcome, searchable 38-role dictionary, inline role help, MCP/AI instructions |
 | Custom presets | Saved palettes join the preset select and survive switching; type and foundations are palette data |
+| Sharing | The palette travels in the URL fragment as base64url native JSON (Wana Dark: 4.3 KB). A link offers to load; it never replaces the working palette on its own, and the fragment is cleared once read. |
 | Inspector | Hover a preview element to see its original token, hex and purpose, even during simulation |
 | Colour vision simulation | Preview-only protanopia, deuteranopia, and tritanopia in all eight scenes. [Machado et al. (2009), Table 1](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html) at severity 1.0. Palette values, contrast results, and exports do not change. |
 | Accessibility | native controls, labelled sliders, visible focus, `role="status"` feedback, status not by colour alone, labelled tablist with roving tabindex |
@@ -82,18 +83,18 @@ CSS 9.3 KiB, HTML 0.7 KiB).
 
 ### 4.2 Remaining — P1 (in order)
 
-1. **Shareable URL**: palette in the location hash, no server.
-2. **Import CSS custom properties** (`--name: oklch(…)` / hex) and shadcn hsl.
-3. **Terminal config syntaxes**: alacritty TOML, ghostty, wezterm. Kitty and the
+1. **Terminal config syntaxes**: alacritty TOML, ghostty, wezterm. Kitty and the
    Neovim palette already ship.
-4. **Studio DTCG export**. Wana's `gen.py` already ships Figma (Tokens Studio)
+2. **Studio DTCG export**. Wana's `gen.py` already ships Figma (Tokens Studio)
    and DTCG artifacts; the studio target is still P1.
-5. **Light + dark as a pair** in one palette (see §7.4); the schema already
+3. **Light + dark as a pair** in one palette (see §7.4); the schema already
    carries a slot map and preserves unknown top-level keys.
-6. **Real editor theme export**: Neovim Lua, VS Code JSON, Zed JSON — the 16-role
-   model was built to make this a thin mapping layer.
-7. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
-8. **Editor file switching** and **docs TOC anchors**.
+4. **Real editor theme export**: one editor target instead of per-editor files;
+   the 16-role model was built to make this a thin mapping layer.
+5. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
+
+Cancelled by the owner, recorded in §8: importing CSS custom properties or
+shadcn hsl, and editor file switching plus docs TOC anchors.
 
 ### 4.3 Explicitly post-MVP (do not build)
 
@@ -247,6 +248,14 @@ the optional slot map/passthrough and preserves unknown top-level keys, so a
 12. **Inspector:** a preview toggle reveals the token, hex and purpose on hover.
 13. **Spacing and motion controls:** edits in Settings update the previews,
     take one undo step per change, and travel with the palette.
+14. **Sharing:** the fragment carries the native schema, so a link and a file
+    hold the same information. The link prompts instead of loading, and the
+    fragment is cleared on read so a reload restores the working palette.
+15. **No CSS or shadcn import:** base16/base24 and native JSON come in;
+    DESIGN.md and PROMPT.md go out. Converting other formats is the user's
+    agent's job, not the workbench's.
+16. **Previews are illustrations:** editor file switching and docs TOC anchors
+    are cancelled; §7.2 already says the scenes are not parsers.
 
 ## 9. Next session entry point
 

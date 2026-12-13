@@ -12,6 +12,7 @@ pub mod import;
 pub mod model;
 pub mod native;
 pub mod presets;
+pub mod share;
 
 pub use checks::{
     Audit, ChromeCheck, ContrastCheck, Fix, GamutIssue, apply_fix, audit, chrome_checks,
@@ -35,3 +36,4 @@ pub use model::{
 };
 pub use native::{NativeError, from_native_json, is_native_json, to_native_json};
 pub use presets::{DEFAULT_PRESET, all_presets, preset, preset_names};
+pub use share::{ShareError, decode_palette, encode_palette};
