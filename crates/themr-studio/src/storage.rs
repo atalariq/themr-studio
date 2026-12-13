@@ -8,6 +8,7 @@ use themr_engine::{Palette, from_native_json, to_native_json};
 const INDEX_KEY: &str = "themr.studio.palettes.v1";
 const CURRENT_KEY: &str = "themr.studio.current.v1";
 const CHROME_KEY: &str = "themr.studio.chrome.v1";
+const ONBOARDED_KEY: &str = "themr.studio.onboarded.v1";
 
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok()?
@@ -74,5 +75,17 @@ pub fn chrome_enabled() -> bool {
 pub fn set_chrome_enabled(on: bool) {
     if let Some(s) = storage() {
         let _ = s.set_item(CHROME_KEY, if on { "1" } else { "0" });
+    }
+}
+
+pub fn onboarded() -> bool {
+    storage()
+        .and_then(|s| s.get_item(ONBOARDED_KEY).ok().flatten())
+        .is_some()
+}
+
+pub fn set_onboarded() {
+    if let Some(s) = storage() {
+        let _ = s.set_item(ONBOARDED_KEY, "1");
     }
 }

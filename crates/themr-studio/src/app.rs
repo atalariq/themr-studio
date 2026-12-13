@@ -10,6 +10,8 @@ use wasm_bindgen::JsCast;
 
 use crate::chrome::chrome_vars;
 use crate::components::checks::Checks;
+use crate::components::guide::{Guide, Welcome};
+use crate::components::icon::Icon;
 use crate::components::preview::Preview;
 use crate::components::token_editor::TokenEditor;
 use crate::state::{Scene, Studio};
@@ -50,6 +52,13 @@ pub fn App() -> impl IntoView {
     let save_name = RwSignal::new(String::new());
     let saved = RwSignal::new(storage::saved_names());
     let theme_workbench = RwSignal::new(storage::chrome_enabled());
+    let welcome_open = RwSignal::new(!storage::onboarded());
+    let guide_open = RwSignal::new(false);
+    let preset_options = {
+        let mut names = preset_names().to_vec();
+        names.sort_by_key(|name| name.to_lowercase());
+        names
+    };
 
     let chrome_style = Memo::new(move |_| {
         if theme_workbench.get() {
@@ -185,7 +194,10 @@ pub fn App() -> impl IntoView {
                     aria-pressed=move || theme_workbench.get().to_string()
                     title="Theme the workbench from the palette"
                     on:click=toggle_chrome
-                >"theme workbench"</button>
+                >
+                    <Icon name="palette"/>
+                    "theme workbench"
+                </button>
 
                 <label class="sub" for="preset">"preset"</label>
                 <select
@@ -193,7 +205,7 @@ pub fn App() -> impl IntoView {
                     prop:value=move || palette.get().name.clone()
                     on:change=load_preset
                 >
-                    {preset_names()
+                    {preset_options
                         .iter()
                         .map(|name| view! { <option value=*name>{*name}</option> })
                         .collect_view()}
@@ -205,17 +217,32 @@ pub fn App() -> impl IntoView {
                         title="Ctrl+Z"
                         disabled=move || !can_undo(&studio.history.get())
                         on:click=move |_| studio.do_undo()
-                    >"Undo"</button>
+                    >
+                        <Icon name="undo"/>
+                        "Undo"
+                    </button>
                     <button
                         class="btn"
                         title="Ctrl+Shift+Z"
                         disabled=move || !can_redo(&studio.history.get())
                         on:click=move |_| studio.do_redo()
-                    >"Redo"</button>
+                    >
+                        <Icon name="redo"/>
+                        "Redo"
+                    </button>
                 </div>
                 <span class="chip mode">
                     {move || palette.get().mode.as_str()}
                 </span>
+                <button
+                    type="button"
+                    class="btn"
+                    title="Open the guide"
+                    on:click=move |_| guide_open.set(true)
+                >
+                    <Icon name="book"/>
+                    "Guide"
+                </button>
             </header>
 
             <Show when=move || chrome_warn.get().is_some()>
@@ -516,10 +543,21 @@ pub fn App() -> impl IntoView {
 
             <Show when=move || !studio.toast.get().is_empty()>
                 <div class="toast" role="status" aria-live="polite">
+                    <Icon name="info"/>
                     {move || studio.toast.get()}
-                    <button type="button" class="toast-x" on:click=move |_| studio.toast.set(String::new())>"×"</button>
+                    <button
+                        type="button"
+                        class="toast-x"
+                        aria-label="Dismiss message"
+                        on:click=move |_| studio.toast.set(String::new())
+                    >
+                        <Icon name="x"/>
+                    </button>
                 </div>
             </Show>
+
+            <Guide open=guide_open studio=studio/>
+            <Welcome open=welcome_open guide=guide_open/>
         </div>
     }
 }
@@ -536,7 +574,7 @@ fn scene_after_key(key: &str, index: usize) -> Option<usize> {
     }
 }
 
-async fn write_clipboard(text: &str) -> bool {
+pub(crate) async fn write_clipboard(text: &str) -> bool {
     let Some(win) = web_sys::window() else {
         return false;
     };

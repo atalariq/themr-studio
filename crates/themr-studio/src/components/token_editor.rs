@@ -5,6 +5,8 @@ use themr_engine::{
 use wasm_bindgen::JsCast;
 use web_sys::KeyboardEvent;
 
+use crate::components::icon::Icon;
+use crate::role_help;
 use crate::state::Studio;
 
 /// A partial hex is not a mistake yet: `#7a` still becomes valid.
@@ -131,6 +133,7 @@ pub fn TokenEditor(
     };
 
     let error_id = format!("hex-err-{}", key.as_str());
+    let help = role_help::find(label);
 
     view! {
         <div class="tok">
@@ -153,6 +156,20 @@ pub fn TokenEditor(
                     on:blur=on_blur
                 />
             </div>
+            {help.map(|h| {
+                view! {
+                    <details class="token-help">
+                        <summary aria-label=format!("What is {label} for?")>
+                            <Icon name="info"/>
+                        </summary>
+                        <div class="token-help-body">
+                            <p>{h.purpose}</p>
+                            <p><strong>"Used in"</strong> " " {h.used_in}</p>
+                            <p><strong>"Exports"</strong> " " {h.exports}</p>
+                        </div>
+                    </details>
+                }
+            })}
             <p class="tok-error" id=error_id role="status">
                 {move || error.get().unwrap_or_default()}
             </p>

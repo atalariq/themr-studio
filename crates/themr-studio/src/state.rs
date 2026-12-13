@@ -49,6 +49,7 @@ pub struct Studio {
     pub history: RwSignal<History<Palette>>,
     pub drag: RwSignal<Option<Palette>>,
     pub toast: RwSignal<String>,
+    pub toast_seq: RwSignal<u32>,
 }
 
 impl Studio {
@@ -57,6 +58,7 @@ impl Studio {
             history: RwSignal::new(create_history(initial)),
             drag: RwSignal::new(None),
             toast: RwSignal::new(String::new()),
+            toast_seq: RwSignal::new(0),
         }
     }
 
@@ -66,6 +68,21 @@ impl Studio {
 
     pub fn say(&self, message: impl Into<String>) {
         self.toast.set(message.into());
+        // A new message cancels the previous timer: only the latest sequence may
+        // clear the toast. Four seconds is enough to read one short sentence.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let seq = self.toast_seq.get_untracked().wrapping_add(1);
+            self.toast_seq.set(seq);
+            let toast = self.toast;
+            let toast_seq = self.toast_seq;
+            wasm_bindgen_futures::spawn_local(async move {
+                sleep_ms(4000).await;
+                if toast_seq.get_untracked() == seq {
+                    toast.set(String::new());
+                }
+            });
+        }
     }
 
     pub fn commit(&self, next: Palette) {
@@ -150,4 +167,14 @@ impl Studio {
         self.history.set(redo(old));
         self.drag.set(None);
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn sleep_ms(ms: i32) {
+    let promise = js_sys::Promise::new(&mut |resolve, _| {
+        if let Some(win) = web_sys::window() {
+            let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
+        }
+    });
+    let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
 }
