@@ -27,10 +27,16 @@ Semantic Versioning.
 
 ### Fixed
 
-- Accessibility pass with runtime evidence: the export output field is labelled,
-  the token-rail caret no longer animates when reduced motion is requested, and
-  the dialogs were verified to trap focus, close on Escape and hand focus back
-  to the button that opened them.
+- Accessibility pass with runtime evidence. Labelled the export output field and
+  the export target select, gave empty table headers a hidden name, added the
+  page's missing `h1` and named its landmark regions, and moved the token-rail
+  caret behind the reduced-motion gate. Verified at runtime: dialogs trap Tab,
+  close on Escape and return focus to the trigger; the focus ring measures
+  6.52:1 against the background.
+- A repeatable browser smoke: `scripts/smoke.sh` runs the release build through
+  eight scenes, the export select and output, reload, the share round-trip,
+  accessible names, axe-core and both reduced-motion states. `docs/SMOKE.md`
+  records what each check proves and what it cannot.
 
 ## [0.5.0] - 2026-12-13
 

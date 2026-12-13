@@ -56,7 +56,8 @@ pub fn TokenRail(studio: Studio) -> impl IntoView {
     };
 
     view! {
-        <aside class="rail">
+        <aside class="rail" aria-label="Token rail">
+            <h2 class="visually-hidden">"Editable primitives"</h2>
             <div class="rail-tools">
                 <span class="sub">{format!("{count} primitives")}</span>
                 <button type="button" class="btn tiny" title="Expand every token" on:click=expand_all>

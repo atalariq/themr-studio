@@ -22,6 +22,8 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 
+header .studio-title { margin: 0; font: inherit; font-weight: 700; font-size: 13px; }
+
 .studio {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr) 340px;

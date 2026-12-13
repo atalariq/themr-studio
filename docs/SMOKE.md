@@ -1,0 +1,87 @@
+# Browser smoke
+
+The checks that only exist at runtime. `scripts/smoke.sh` runs them against the
+release build, in a real Chromium, and exits non-zero when one fails.
+
+It exists because four sessions in a row rebuilt the same browser checks by
+hand, and each one had to reconstruct its own evidence.
+
+## When to run
+
+- Before tagging a release or deploying.
+- After touching a preview scene, an export target, the share link, the theme
+  chrome, or anything under `prefers-reduced-motion`.
+- After changing a dialog, a control label, or the heading structure.
+
+## Prerequisites
+
+`trunk`, `agent-browser` with a Chromium install, `python3`. The script serves
+`crates/themr-studio/dist` with `python3 -m http.server`, so nothing else runs.
+
+## Run
+
+```sh
+scripts/smoke.sh                 # build, serve, check
+SKIP_BUILD=1 scripts/smoke.sh    # reuse the last dist/
+PORT=9000 scripts/smoke.sh       # when 8899 is taken
+```
+
+It clears local storage first, so the run starts from the default preset with no
+saved palettes, and it closes its browser session and server on exit.
+
+## What each check proves
+
+| Check | Proves |
+|---|---|
+| export targets | The export select lists exactly `base16`, `base24`, `base24-json`, `design`, `prompt`, `native` |
+| scene tabs | The preview picker has eight tabs |
+| renders App … Docs | Each tab mounts its own scene root, so a scene cannot render the wrong panel |
+| native schema | The native target emits parseable JSON with `themr.palette/1` |
+| design has foundations | DESIGN.md still carries the foundations section |
+| preset survives reload | The working palette is restored from storage |
+| share writes a fragment | The Share button puts a palette in the URL |
+| banner names the link | A link offers to load, and says whose palette it carries |
+| link does not overwrite | Opening a link leaves the working palette alone |
+| load applies the link | Loading swaps the palette and clears the fragment |
+| no banner after reload | The fragment is read once, not offered forever |
+| unnamed controls | Every button, select, input, textarea, link and tab has an accessible name |
+| axe, other rules | axe-core finds nothing outside the colour-contrast rule |
+| axe, contrast (data) | Printed, not failed: the count of contrast findings |
+| caret still under reduce | Nothing animates when the reader asks for no motion |
+| caret animates normally | The motion returns when they do not |
+
+## Why the colour-contrast rule is printed and not gated
+
+The workbench is painted with the palette being edited, so a failing pair there
+is the user's data, not a defect in this repo. The palette checks report those
+pairs with a floor, a ratio and a fix — that is the right tool. Failing the smoke
+on them would mean either ignoring the check locally or overriding the user's
+colours, and both hide the thing the product exists to show.
+
+Every other axe rule is gated, which is how the first run of this script found
+an unnamed export select, an empty table header, a page with no `h1`, and two
+landmark regions with no name.
+
+## What this cannot prove
+
+- That the colours look right, or that a syntax role reads correctly in context.
+- That clipboard copy works: headless Chromium blocks `navigator.clipboard`, so
+  the share check reads the fragment from the address bar instead.
+- That an exported file loads in the tool it targets. Only that the text is what
+  this repo intends.
+- Anything about the live deploy. This serves `dist/` on localhost.
+- Scene-internal heading structure: axe runs with the default scene active, so
+  the outline inside the other seven scenes is not audited here.
+
+## When a check fails
+
+The script prints `want=` and `got=` for the failing check. Reproduce it by hand:
+
+```sh
+cd crates/themr-studio && trunk serve      # or serve dist/ as the script does
+agent-browser --session probe --pin-tab open http://127.0.0.1:8899/
+agent-browser --session probe eval '<the same JavaScript>'
+```
+
+`--pin-tab` with a named session is what keeps separate `agent-browser`
+invocations on one page; without it each call starts from `about:blank`.

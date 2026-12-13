@@ -262,7 +262,7 @@ pub fn App() -> impl IntoView {
     view! {
         <div class="studio" style=move || chrome_style.get()>
             <header>
-                <strong>"themr studio"</strong>
+                <h1 class="studio-title">"themr studio"</h1>
 
                 <div class="seg">
                     <button
@@ -410,6 +410,7 @@ pub fn App() -> impl IntoView {
             <TokenRail studio/>
 
             <main>
+                <h2 class="visually-hidden">"Preview"</h2>
                 <div class="preview-pane" class:hidden=move || type_open.get()>
                 <div class="tabs">
                     <div
@@ -487,7 +488,8 @@ pub fn App() -> impl IntoView {
                 </Show>
             </main>
 
-            <aside class="right">
+            <aside class="right" aria-label="Checks, export and saved palettes">
+                <h2 class="visually-hidden">"Checks, export and saved palettes"</h2>
                 <div class="card">
                     <Checks studio />
                 </div>
@@ -573,6 +575,7 @@ pub fn App() -> impl IntoView {
                 <div class="card">
                     <h3>"Export"</h3>
                     <select
+                        aria-label="Export target"
                         prop:value=move || target_id.get()
                         on:change=move |ev| target_id.set(event_target_value(&ev))
                     >

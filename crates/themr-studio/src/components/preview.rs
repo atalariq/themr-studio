@@ -72,7 +72,7 @@ fn app_scene() -> AnyView {
                 </div>
                 <table>
                     <thead>
-                        <tr><th>"Name"</th><th>"Status"</th><th>"Updated"</th><th></th></tr>
+                        <tr><th>"Name"</th><th>"Status"</th><th>"Updated"</th><th><span class="visually-hidden">"Open"</span></th></tr>
                     </thead>
                     <tbody>
                         <tr><td>"wana"</td><td><span class="pill ok">"live"</span></td><td class="dim">"2 days ago"</td><td><a class="link" href="#/">"open"</a></td></tr>

@@ -76,7 +76,7 @@ palette staying the source of truth across all of it.
 | Sharing | The palette travels in the URL fragment as base64url native JSON (Wana Dark: 4.3 KB). A link offers to load; it never replaces the working palette on its own, and the fragment is cleared once read. |
 | Inspector | Hover a preview element to see its original token, hex and purpose, even during simulation |
 | Colour vision simulation | Preview-only protanopia, deuteranopia, and tritanopia in all eight scenes. [Machado et al. (2009), Table 1](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html) at severity 1.0. Palette values, contrast results, and exports do not change. |
-| Accessibility | Every interactive element has an accessible name (0 unnamed of 188 in a runtime scan); The dialogs are native modals: focus moves in, Tab stays inside, Esc closes, and focus returns to the trigger. axe-core reports 0 violations on the workbench and inside Settings. The focus ring measures 6.52:1 against the background and 7.25:1 against the panel. Every transition sits behind `prefers-reduced-motion: no-preference`, verified by emulation: 0.15s normally, none under reduce. |
+| Accessibility | Every interactive element has an accessible name (0 unnamed of 188 in a runtime scan), the page has one `h1` and named landmark regions, and dialogs are native modals: focus moves in, Tab stays inside, Esc closes, and focus returns to the trigger. axe-core reports no violation outside the colour-contrast rule, which is the user's palette showing through and is reported by the checks panel instead. The focus ring measures 6.52:1 against the background and 7.25:1 against the panel. Every transition sits behind `prefers-reduced-motion: no-preference`: 0.15s normally, none under reduce. |
 | Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) |
 
 Measured release build: **337.7 KiB gzip** total (wasm 320.7 KiB, JS 7.0 KiB,
@@ -179,6 +179,7 @@ new preset is checked rather than silently shipped.
 - [x] Type workspace with pairings and a live specimen.
 - [x] In-app guide, first-run welcome and token dictionary.
 - [x] Accessibility pass with runtime evidence: axe, focus order, focus ring contrast, reduced motion.
+- [x] A repeatable browser smoke (`scripts/smoke.sh`, documented in `docs/SMOKE.md`) covering eight scenes, export output, reload, the share round-trip, accessible names, axe, and reduced motion.
 - [x] Custom presets in the preset select.
 - [x] Token inspector on the previews.
 - [x] Eight preview scenes plus the Type workspace.
