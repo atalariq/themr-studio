@@ -76,7 +76,7 @@ palette staying the source of truth across all of it.
 | Sharing | The palette travels in the URL fragment as base64url native JSON (Wana Dark: 4.3 KB). A link offers to load; it never replaces the working palette on its own, and the fragment is cleared once read. |
 | Inspector | Hover a preview element to see its original token, hex and purpose, even during simulation |
 | Colour vision simulation | Preview-only protanopia, deuteranopia, and tritanopia in all eight scenes. [Machado et al. (2009), Table 1](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html) at severity 1.0. Palette values, contrast results, and exports do not change. |
-| Accessibility | native controls, labelled sliders, visible focus, `role="status"` feedback, status not by colour alone, labelled tablist with roving tabindex |
+| Accessibility | Every interactive element has an accessible name (0 unnamed of 188 in a runtime scan); The dialogs are native modals: focus moves in, Tab stays inside, Esc closes, and focus returns to the trigger. axe-core reports 0 violations on the workbench and inside Settings. The focus ring measures 6.52:1 against the background and 7.25:1 against the panel. Every transition sits behind `prefers-reduced-motion: no-preference`, verified by emulation: 0.15s normally, none under reduce. |
 | Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) |
 
 Measured release build: **337.7 KiB gzip** total (wasm 320.7 KiB, JS 7.0 KiB,
@@ -84,17 +84,14 @@ CSS 9.3 KiB, HTML 0.7 KiB).
 
 ### 4.2 Remaining — P1 (in order)
 
-1. **Studio DTCG export**. Wana's `gen.py` already ships Figma (Tokens Studio)
-   and DTCG artifacts; the studio target is still P1.
-2. **Light + dark as a pair** in one palette (see §7.4); the schema already
-   carries a slot map and preserves unknown top-level keys.
-3. **Real editor theme export**: one editor target instead of per-editor files;
-   the 16-role model was built to make this a thin mapping layer.
-4. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
+1. **Light + dark as a pair** in one palette (see §7.4); the schema already
+   carries a slot map and preserves unknown top-level keys. This is the only P1
+   item left, and it changes the palette model rather than adding an export.
 
 Cancelled by the owner, recorded in §8: importing CSS custom properties or
-shadcn hsl, editor file switching plus docs TOC anchors, and the CSS, shadcn and
-terminal-config exports.
+shadcn hsl, editor file switching plus docs TOC anchors, the CSS, shadcn and
+terminal-config exports, the studio DTCG export, and the editor theme export.
+The last two would each have added a seventh export target.
 
 ### 4.3 Explicitly post-MVP (do not build)
 
@@ -181,6 +178,7 @@ new preset is checked rather than silently shipped.
 - [x] Foundations (typography, spacing, motion) travel through native, CSS, DESIGN and PROMPT.
 - [x] Type workspace with pairings and a live specimen.
 - [x] In-app guide, first-run welcome and token dictionary.
+- [x] Accessibility pass with runtime evidence: axe, focus order, focus ring contrast, reduced motion.
 - [x] Custom presets in the preset select.
 - [x] Token inspector on the previews.
 - [x] Eight preview scenes plus the Type workspace.
@@ -263,6 +261,9 @@ the optional slot map/passthrough and preserves unknown top-level keys, so a
     alacritty, ghostty, wezterm and the Neovim palette were removed in the same
     pass; a palette file plus a brief is the hand-off, and everything else is
     the consumer's own tooling.
+18. **No seventh target:** the studio DTCG export and the editor theme export are
+    cancelled. Each would have added one more file to the six, and the owner
+    chose the smaller surface. Reopening either means reopening decision 17.
 
 ## 9. Next session entry point
 

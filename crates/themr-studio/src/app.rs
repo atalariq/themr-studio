@@ -586,7 +586,12 @@ pub fn App() -> impl IntoView {
                         <button type="button" class="btn" on:click=download>"Download"</button>
                     </div>
                     <button type="button" class="btn" on:click=do_share>"Share link"</button>
-                    <textarea readonly rows="8" prop:value=move || output.get()></textarea>
+                    <textarea
+                        readonly
+                        rows="8"
+                        aria-label="Export output"
+                        prop:value=move || output.get()
+                    ></textarea>
                     <label class="sub notes-label" for="notes">"Notes → DESIGN.md / PROMPT.md"</label>
                     <textarea
                         id="notes"

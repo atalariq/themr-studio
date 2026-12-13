@@ -25,6 +25,13 @@ Semantic Versioning.
   consume those files. Foundations now travel in the native file, DESIGN.md and
   PROMPT.md only.
 
+### Fixed
+
+- Accessibility pass with runtime evidence: the export output field is labelled,
+  the token-rail caret no longer animates when reduced motion is requested, and
+  the dialogs were verified to trap focus, close on Escape and hand focus back
+  to the button that opened them.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

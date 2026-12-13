@@ -1027,7 +1027,10 @@ details.syntax summary { cursor: pointer; color: var(--ui-muted); font: 600 10.5
   cursor: pointer;
 }
 .tok-toggle:hover { color: var(--ui-text); background: var(--ui-panel-2); }
-.tok-caret .icon { width: 14px; height: 14px; transition: transform .15s ease; }
+.tok-caret .icon { width: 14px; height: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .tok-caret .icon { transition: transform .15s ease; }
+}
 .tok.closed .tok-caret .icon { transform: rotate(-90deg); }
 .tok.closed { padding-bottom: 6px; }
 
