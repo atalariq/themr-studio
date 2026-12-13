@@ -126,20 +126,20 @@ fn editor_scene() -> AnyView {
                 </code></pre>
                 <div class="gutter">
                     <div class="ed-files">
-                        <h4>"Files"</h4>
+                        <h3>"Files"</h3>
                         <p class="on"><Icon name="code"/>"palette.rs"</p>
                         <p><Icon name="file-text"/>"tokens.css"</p>
                         <p><Icon name="file-text"/>"theme.toml"</p>
                     </div>
-                    <h4>"Diagnostics"</h4>
+                    <h3>"Diagnostics"</h3>
                     <p>"1 warning, 0 errors"</p>
-                    <h4>"Git"</h4>
+                    <h3>"Git"</h3>
                     <p class="add">"+ palette.rs"</p>
                     <p class="del">"- old.rs"</p>
-                    <h4>"Token roles"</h4>
+                    <h3>"Token roles"</h3>
                     <p>"16 mapped"</p>
                     <p>"fallback: method→function"</p>
-                    <h4>"Cursor"</h4>
+                    <h3>"Cursor"</h3>
                     <p class="cursor">"▍ accent"</p>
                 </div>
             </div>
@@ -323,21 +323,21 @@ fn mobile_scene() -> AnyView {
                 <div class="phone-cards">
                     <div class="phone-card">
                         <div>
-                            <h4>"Wana Dark"</h4>
+                            <h3>"Wana Dark"</h3>
                             <p>"24 tokens · AA on all pairs"</p>
                         </div>
                         <button class="ghost">"Open"</button>
                     </div>
                     <div class="phone-card">
                         <div>
-                            <h4>"Flexoki Port"</h4>
+                            <h3>"Flexoki Port"</h3>
                             <p>"18 tokens · 1 warning"</p>
                         </div>
                         <button class="ghost">"Open"</button>
                     </div>
                     <div class="phone-card">
                         <div>
-                            <h4>"Gruvbox Remap"</h4>
+                            <h3>"Gruvbox Remap"</h3>
                             <p>"12 tokens · draft"</p>
                         </div>
                         <button class="ghost">"Open"</button>
@@ -581,7 +581,7 @@ fn components_scene(studio: Studio) -> AnyView {
                     <button class="comp-btn danger" data-token="err" on:click=move |_| modal.set(true)><Icon name="alert"/>"Review delete"</button>
                     <Show when=move || modal.get()>
                         <div class="comp-modal" data-token="surface">
-                            <h4>"Delete palette?"</h4>
+                            <h3>"Delete palette?"</h3>
                             <p>"This removes the saved copy from this browser. Export native JSON first if you need it."</p>
                             <div class="comp-row">
                                 <button class="comp-btn ghost" on:click=move |_| modal.set(false)>"Cancel"</button>

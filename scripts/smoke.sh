@@ -93,6 +93,15 @@ for pair in App:app-scene Editor:editor-scene Terminal:term-scene \
     cls="${pair##*:}"
     ok=$(js "(() => { const t = [...document.querySelectorAll('[role=tablist][aria-label=\"Preview scene\"] button')].find(b => b.textContent.trim() === '$scene'); if (!t) return 'no-tab'; t.click(); return new Promise(r => setTimeout(() => r(document.querySelector('#scene-panel .$cls') ? 'true' : 'false'), 350)); })()")
     check "renders $scene" "true" "$ok"
+    # Heading order and landmarks are per-scene: the docs scene used to add a
+    # second h1 that an App-only run never saw.
+    agent-browser --session "$SESSION" a11y --json >"${TMPDIR:-/tmp}/themr-smoke-axe-scene.json" 2>/dev/null
+    bad=$(python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(",".join(sorted({v["id"] for v in d["data"]["violations"] if v["id"] != "color-contrast"})) or 0)
+' "${TMPDIR:-/tmp}/themr-smoke-axe-scene.json" 2>/dev/null || echo axe-failed)
+    check "axe $scene" "0" "$bad"
 done
 
 printf '\nexport\n'

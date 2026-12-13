@@ -36,6 +36,7 @@ saved palettes, and it closes its browser session and server on exit.
 | export targets | The export select lists exactly `base16`, `base24`, `base24-json`, `design`, `prompt`, `native` |
 | scene tabs | The preview picker has eight tabs |
 | renders App … Docs | Each tab mounts its own scene root, so a scene cannot render the wrong panel |
+| axe App … Docs | axe-core finds nothing outside the colour-contrast rule in each of the eight scenes |
 | native schema | The native target emits parseable JSON with `themr.palette/1` |
 | design has foundations | DESIGN.md still carries the foundations section |
 | preset survives reload | The working palette is restored from storage |
@@ -58,9 +59,10 @@ pairs with a floor, a ratio and a fix — that is the right tool. Failing the sm
 on them would mean either ignoring the check locally or overriding the user's
 colours, and both hide the thing the product exists to show.
 
-Every other axe rule is gated, which is how the first run of this script found
-an unnamed export select, an empty table header, a page with no `h1`, and two
-landmark regions with no name.
+Every other axe rule is gated, in all eight scenes, which is how this script
+found an unnamed export select, an empty table header, a page with no `h1`, two
+landmark regions with no name, a second `h1` in the landing and docs scenes, and
+a heading order that skipped a level in the editor gutter.
 
 ## What this cannot prove
 
@@ -70,8 +72,6 @@ landmark regions with no name.
 - That an exported file loads in the tool it targets. Only that the text is what
   this repo intends.
 - Anything about the live deploy. This serves `dist/` on localhost.
-- Scene-internal heading structure: axe runs with the default scene active, so
-  the outline inside the other seven scenes is not audited here.
 
 ## When a check fails
 
