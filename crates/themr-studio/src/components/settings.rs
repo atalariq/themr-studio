@@ -1,9 +1,7 @@
-//! Settings: the workbench choice and the typography foundation. The foundations
-//! live on the palette, so changing type here is an undoable palette edit, not a
-//! separate preference.
+//! Workbench settings and palette foundation controls.
 
 use leptos::prelude::*;
-use themr_engine::Typography;
+use themr_engine::{Spacing, Typography};
 
 use crate::components::icon::Icon;
 use crate::components::typography::TypeSpecimen;
@@ -39,6 +37,7 @@ const PAIRINGS: &[(&str, &str, &str)] = &[
 ];
 
 const WEIGHTS: &[u16] = &[300, 400, 500, 600, 700, 800];
+const EASINGS: [&str; 5] = ["ease", "ease-in", "ease-out", "ease-in-out", "linear"];
 
 #[component]
 pub fn Settings(
@@ -115,47 +114,77 @@ pub fn Settings(
                         </div>
                     </section>
 
-
-
                     <section class="settings-section">
                         <div class="settings-head">
                             <div>
                                 <h3>"Spacing and motion"</h3>
-                                <p>
-                                    "The scale already travels in the native palette and the
-                                     CSS export. Controls for editing it come with the preview pass."
-                                </p>
+                                <p>"Edits apply when you leave the field. They change the palette, the previews, and exports that include foundations."</p>
                             </div>
                         </div>
-                        <div class="settings-values">
-                            <div>
-                                <span>"Spacing ramp"</span>
-                                <code>
-                                    {move || {
-                                        foundations
-                                            .get()
-                                            .spacing
-                                            .steps
-                                            .iter()
-                                            .map(|v| format!("{v:.0}px"))
-                                            .collect::<Vec<_>>()
-                                            .join(" · ")
-                                    }}
-                                </code>
+                        <fieldset class="foundation-fields">
+                            <legend>"Spacing ramp"</legend>
+                            <div class="settings-grid">
+                                {Spacing::NAMES.into_iter().enumerate().map(|(i, name)| view! {
+                                    <label class="field-row">
+                                        <span>{format!("{name} (px)")}</span>
+                                        <input
+                                            type="number" min="0" max="128" step="any" required
+                                            prop:value=move || foundations.with(|f| f.spacing.steps[i].to_string())
+                                            on:change:target=move |ev| {
+                                                let input = ev.target();
+                                                if input.report_validity() {
+                                                    let value = input.value_as_number();
+                                                    studio.edit_foundations(|f| f.spacing.steps[i] = value);
+                                                }
+                                            }
+                                        />
+                                    </label>
+                                }).collect_view()}
                             </div>
-                            <div>
-                                <span>"Motion"</span>
-                                <code>
-                                    {move || {
-                                        let motion = foundations.get().motion;
-                                        format!(
-                                            "{}ms fast · {}ms base · {}",
-                                            motion.fast_ms, motion.base_ms, motion.easing,
-                                        )
-                                    }}
-                                </code>
+                        </fieldset>
+                        <fieldset class="foundation-fields">
+                            <legend>"Motion"</legend>
+                            <div class="settings-grid">
+                                {[("Fast (ms)", true), ("Base (ms)", false)].into_iter().map(|(label, fast)| view! {
+                                    <label class="field-row">
+                                        <span>{label}</span>
+                                        <input
+                                            type="number" min="0" max="2000" step="1" required
+                                            prop:value=move || foundations.with(|f| {
+                                                if fast { f.motion.fast_ms } else { f.motion.base_ms }.to_string()
+                                            })
+                                            on:change:target=move |ev| {
+                                                let input = ev.target();
+                                                if input.report_validity() {
+                                                    let value = input.value_as_number() as u16;
+                                                    studio.edit_foundations(|f| {
+                                                        if fast { f.motion.fast_ms = value; } else { f.motion.base_ms = value; }
+                                                    });
+                                                }
+                                            }
+                                        />
+                                    </label>
+                                }).collect_view()}
+                                <label class="field-row">
+                                    <span>"Easing"</span>
+                                    <select
+                                        prop:value=move || foundations.with(|f| {
+                                            let easing = f.motion.easing.as_str();
+                                            if EASINGS.contains(&easing) { easing.to_owned() } else { String::new() }
+                                        })
+                                        on:change=move |ev| {
+                                            let value = event_target_value(&ev);
+                                            if EASINGS.contains(&value.as_str()) {
+                                                studio.edit_foundations(|f| f.motion.easing = value);
+                                            }
+                                        }
+                                    >
+                                        <option value="" disabled hidden>"Custom (from palette)"</option>
+                                        {EASINGS.into_iter().map(|easing| view! { <option value=easing>{easing}</option> }).collect_view()}
+                                    </select>
+                                </label>
                             </div>
-                        </div>
+                        </fieldset>
                     </section>
                 </div>
             </div>

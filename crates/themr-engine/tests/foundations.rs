@@ -62,6 +62,19 @@ fn design_and_prompt_include_the_foundations() {
 }
 
 #[test]
+fn design_and_prompt_keep_fractional_spacing() {
+    let mut palette = wana();
+    palette.foundations.spacing.steps[3] = 20.5;
+    for target in ["design", "prompt"] {
+        let doc = render_target(target, &palette, "").expect("docs target");
+        assert!(
+            doc.contains("| Spacing | 4 / 8 / 12 / 20.5 / 24 / 40 / 64 px |"),
+            "{target}"
+        );
+    }
+}
+
+#[test]
 fn terminal_formats_ignore_foundations() {
     let base16 = render_target("base16", &wana(), "").expect("base16 target");
     let kitty = render_target("kitty", &wana(), "").expect("kitty target");

@@ -3,6 +3,13 @@
 All notable changes to themr studio. Format: Keep a Changelog; versions follow
 Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- Edit the spacing ramp, motion durations, and easing in Settings. The previews
+  use the palette values and skip these transitions when reduced motion is on.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

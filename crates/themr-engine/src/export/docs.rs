@@ -89,7 +89,7 @@ fn foundations_md(p: &Palette) -> String {
     let spaces = s
         .steps
         .iter()
-        .map(|v| format!("{v:.0}"))
+        .map(f64::to_string)
         .collect::<Vec<_>>()
         .join(" / ");
     format!(

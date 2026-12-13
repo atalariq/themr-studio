@@ -3,8 +3,8 @@
 
 use leptos::prelude::*;
 use themr_engine::{
-    History, Oklch, Palette, PrimitiveKey, SemanticKey, SyntaxKey, SyntaxTarget, Typography,
-    commit, create_history, preset, redo, undo,
+    Foundations, History, Oklch, Palette, PrimitiveKey, SemanticKey, SyntaxKey, SyntaxTarget,
+    Typography, commit, create_history, preset, redo, undo,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -163,6 +163,16 @@ impl Studio {
         self.history.update(|h| h.present = draft);
         if commit {
             self.commit_drag();
+        }
+    }
+
+    pub fn edit_foundations(&self, edit: impl FnOnce(&mut Foundations)) {
+        self.commit_drag();
+        let mut next = self.palette_untracked();
+        let before = next.foundations.clone();
+        edit(&mut next.foundations);
+        if next.foundations != before {
+            self.commit(next);
         }
     }
 

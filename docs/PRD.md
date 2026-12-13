@@ -55,7 +55,7 @@ palette staying the source of truth across all of it.
 | Stack | Rust Cargo workspace: `themr-engine` (pure), `themr-studio` (Leptos 0.8 CSR + Trunk), `themr-cli` (CLI + stdio MCP) |
 | Colour engine | OKLCH conversions, WCAG, dE, gamut, `max_chroma`, `fit_lightness`; 106 engine tests |
 | Token model | 5 neutral + 3 text + 9 hue primitives; 5 semantic + **16 syntax roles** (treesitter/LSP taxonomy with fallback chain) as mappings |
-| Foundations | Editable typography (two faces, weights, scale, leading, measure), plus read-only spacing and motion in Settings. Native JSON, CSS, DESIGN.md and PROMPT.md include all three; terminal exports omit them. |
+| Foundations | Edit typography in Type and the spacing ramp, durations, and easing in Settings. The previews use these values and respect reduced motion. Native JSON, CSS, DESIGN.md and PROMPT.md include all three; terminal exports omit them. |
 | Type workspace | Header trigger between preset and Settings: pairings, face inputs, scale, leading, measure, weights, live specimen |
 | Slot map | Optional per-palette `slot_map` + `passthrough`; an imported Wana base24 exports byte-identically. Generic palettes keep the derived slots |
 | Templates | **26 presets**: 6 hand-tuned, 2 Wana slot tables, 18 from tinted-theming at a pinned commit; provenance in `LICENSES.md` |
@@ -94,8 +94,7 @@ CSS 9.3 KiB, HTML 0.7 KiB).
 7. **Real editor theme export**: Neovim Lua, VS Code JSON, Zed JSON — the 16-role
    model was built to make this a thin mapping layer.
 8. **Accessibility pass**: remaining aria labels, focus order, reduced motion.
-9. **Spacing and motion editing controls** (values already ship read-only).
-10. **Editor file switching** and **docs TOC anchors**.
+9. **Editor file switching** and **docs TOC anchors**.
 
 ### 4.3 Explicitly post-MVP (do not build)
 
@@ -247,7 +246,8 @@ the optional slot map/passthrough and preserves unknown top-level keys, so a
 11. **Custom presets:** saved palettes join the preset select and survive a
     switch; built-in names are protected.
 12. **Inspector:** a preview toggle reveals the token, hex and purpose on hover.
-    Spacing/motion controls, editor file switching and docs TOC anchors are P1.
+13. **Spacing and motion controls:** edits in Settings update the previews,
+    take one undo step per change, and travel with the palette.
 
 ## 9. Next session entry point
 
@@ -265,6 +265,5 @@ Edit** (Admin for the very first create), and set `CLOUDFLARE_API_TOKEN` plus
 `CLOUDFLARE_ACCOUNT_ID` repo secrets. Then push to `main` (or run the deploy
 workflow manually). The site is served at
 `https://themr-studio.<subdomain>.workers.dev` from `wrangler.jsonc`
-(assets-only, SPA fallback; static requests are free). P1 starts with spacing
-and motion controls, editor file switching and docs TOC anchors, then CVD and
-the share URL.
+(assets-only, SPA fallback; static requests are free). See §4.2 for the remaining
+P1 work.
