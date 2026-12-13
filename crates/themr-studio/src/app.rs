@@ -149,7 +149,7 @@ pub fn App() -> impl IntoView {
         use leptos::ev;
         let handle = window_event_listener(ev::keydown, move |ev| {
             let meta = ev.ctrl_key() || ev.meta_key();
-            if !meta || ev.key().to_lowercase() != "z" {
+            if !meta || ev.key().to_lowercase() != "z" || typing_target() {
                 return;
             }
             ev.prevent_default();
@@ -226,10 +226,13 @@ pub fn App() -> impl IntoView {
             studio.say("that name is a built-in preset; choose another");
             return;
         }
-        storage::save(&name, &studio.palette_untracked());
-        saved.set(storage::saved_names());
-        save_name.set(String::new());
-        studio.say(format!("saved {name}"));
+        if storage::save(&name, &studio.palette_untracked()) {
+            saved.set(storage::saved_names());
+            save_name.set(String::new());
+            studio.say(format!("saved {name}"));
+        } else {
+            studio.say("browser storage refused the save; the palette is unsaved");
+        }
     };
 
     let do_share = move |_| {
@@ -658,9 +661,12 @@ pub fn App() -> impl IntoView {
                                                         class="del"
                                                         title="delete"
                                                         on:click=move |_| {
-                                                            storage::delete(&del_name);
-                                                            saved.set(storage::saved_names());
-                                                            studio.say(format!("deleted {del_name}"));
+                                                            if storage::delete(&del_name) {
+                                                                saved.set(storage::saved_names());
+                                                                studio.say(format!("deleted {del_name}"));
+                                                            } else {
+                                                                studio.say("browser storage refused the delete");
+                                                            }
                                                         }
                                                     >"×"</button>
                                                 </li>
@@ -694,6 +700,18 @@ pub fn App() -> impl IntoView {
             <Welcome open=welcome_open guide=guide_open/>
         </div>
     }
+}
+
+/// True while focus sits in a field that owns its own undo.
+fn typing_target() -> bool {
+    let Some(element) = web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.active_element())
+    else {
+        return false;
+    };
+    matches!(element.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT")
+        || element.get_attribute("contenteditable").is_some()
 }
 
 /// Scene picker keys: arrows wrap, Home/End jump. `None` leaves the scene alone.

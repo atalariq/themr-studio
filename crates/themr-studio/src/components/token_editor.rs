@@ -127,6 +127,11 @@ pub fn TokenEditor(
             escaped.set_value(false);
             return;
         }
+        // The field shows a rounded hex. Re-parsing it on an untouched field
+        // would shift the colour and add an undo step nobody asked for.
+        if draft.get_untracked() == hex.get_untracked() {
+            return;
+        }
         if !commit_hex() {
             draft.set(hex.get_untracked());
             error.set(None);

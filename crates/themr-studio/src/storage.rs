@@ -21,12 +21,14 @@ fn read_index() -> BTreeMap<String, String> {
         .unwrap_or_default()
 }
 
-fn write_index(index: &BTreeMap<String, String>) {
-    if let Some(s) = storage()
-        && let Ok(raw) = serde_json::to_string(index)
-    {
-        let _ = s.set_item(INDEX_KEY, &raw);
-    }
+fn write_index(index: &BTreeMap<String, String>) -> bool {
+    let Some(s) = storage() else {
+        return false;
+    };
+    let Ok(raw) = serde_json::to_string(index) else {
+        return false;
+    };
+    s.set_item(INDEX_KEY, &raw).is_ok()
 }
 
 /// Named palettes, sorted by name.
@@ -40,20 +42,20 @@ pub fn load(name: &str) -> Option<Palette> {
         .and_then(|raw| from_native_json(raw).ok())
 }
 
-pub fn save(name: &str, palette: &Palette) {
+pub fn save(name: &str, palette: &Palette) -> bool {
     let mut index = read_index();
     // The saved key is the palette's identity: loading it must show the custom
     // name in the preset select, not the built-in it was derived from.
     let mut named = palette.clone();
     named.name = name.to_string();
     index.insert(name.to_string(), to_native_json(&named));
-    write_index(&index);
+    write_index(&index)
 }
 
-pub fn delete(name: &str) {
+pub fn delete(name: &str) -> bool {
     let mut index = read_index();
     index.remove(name);
-    write_index(&index);
+    write_index(&index)
 }
 
 pub fn persist_current(palette: &Palette) {
