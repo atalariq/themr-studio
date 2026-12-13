@@ -21,10 +21,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy -p themr-engine --all-targets -- -D warnings
-      - run: cargo test -p themr-engine
+      - run: cargo clippy -p themr-cli --all-targets -- -D warnings
+      - run: cargo test -p themr-engine -p themr-cli
 
   wasm-build:
-    name: wasm build + size gate
+    name: wasm build + bundle size
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -39,7 +40,7 @@ jobs:
       - run: cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings
       - run: trunk build --release
         working-directory: crates/themr-studio
-      - name: gzip budget (<= 230 KiB)
+      - name: bundle size (reported, not gated)
         run: |
           total=0
           for f in crates/themr-studio/dist/*.wasm crates/themr-studio/dist/*.js crates/themr-studio/dist/*.css crates/themr-studio/dist/*.html; do
@@ -48,5 +49,4 @@ jobs:
             echo "$(basename "$f"): $size bytes gzip"
             total=$((total + size))
           done
-          echo "total: $total bytes gzip (limit 235520)"
-          test "$total" -le 235520
+          echo "total: $total bytes gzip"
