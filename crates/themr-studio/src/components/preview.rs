@@ -197,7 +197,7 @@ fn landing_scene() -> AnyView {
             </div>
             <div class="landing-body">
                 <span class="eyebrow">"colour systems"</span>
-                <h1>"Ship one palette everywhere"</h1>
+                <h2>"Ship one palette everywhere"</h2>
                 <p class="landing-lede">
                     "Edit OKLCH primitives once, map semantics and syntax on top, then export what your editor, terminal and site already read. Contrast and gamut stay measured numbers."
                 </p>
@@ -380,7 +380,7 @@ fn docs_scene(studio: Studio) -> AnyView {
                 </aside>
                 <article class="docs-article" data-token="bg">
                     <p class="eyebrow">"Guide · 12 min read"</p>
-                    <h1 data-token="text">"Build a theme you can defend"</h1>
+                    <h2 data-token="text">"Build a theme you can defend"</h2>
                     <p class="docs-lede" data-token="muted">
                         "A palette is not a mood board. It is a set of decisions with numbers
                          behind them. This guide walks the loop: choose a starting point, edit
