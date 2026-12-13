@@ -9,9 +9,12 @@ numbers, export to wherever the palette is consumed.
   and LSP shaped) stay separate.
 - **Checks that fix.** Every failing contrast or gamut row gives you the number
   and a one-click correction (`Cmax`, `fit_lightness`).
-- **Portable exports.** base16, base24 (YAML/JSON), shadcn/Tailwind v4, CSS
-  variables, ANSI 16, DESIGN.md, PROMPT.md, and a lossless native JSON v1.
-- **25 curated presets** with pinned upstream provenance in
+- **Portable exports.** 11 targets: base16, base24 (YAML/JSON), shadcn/Tailwind
+  v4, CSS variables, ANSI 16, kitty, Neovim palette, DESIGN.md, PROMPT.md, and a
+  lossless native JSON v1.
+- **Seven preview scenes.** App, editor, terminal, landing, dashboard, mobile,
+  and docs with an ad slot.
+- **26 curated presets** with pinned upstream provenance in
   [LICENSES.md](LICENSES.md).
 - **No backend.** Static build, localStorage persistence, no network calls.
 - **The workbench themes itself.** The whole chrome follows the palette live,
@@ -21,7 +24,7 @@ numbers, export to wherever the palette is consumed.
 
 ```sh
 nix develop            # Rust stable + wasm32 + Trunk + Binaryen
-cargo test -p themr-engine
+cargo test -p themr-engine -p themr-cli
 cd crates/themr-studio && trunk serve   # http://127.0.0.1:5173
 ```
 
@@ -29,7 +32,7 @@ Without Nix: Rust ≥ 1.96.1, `rustup target add wasm32-unknown-unknown`,
 [Trunk](https://trunkrs.dev) ≥ 0.21, Binaryen.
 
 ```sh
-cargo clippy -p themr-engine --all-targets -- -D warnings
+cargo clippy -p themr-engine -p themr-cli --all-targets -- -D warnings
 cd crates/themr-studio && trunk build --release
 ```
 

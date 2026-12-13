@@ -23,21 +23,25 @@ crates/themr-studio/     Leptos 0.8 CSR + Trunk; UI only
   src/state.rs           the only place that mutates history
   src/components/        token editor, preview scenes, checks panel
   style.css              global workbench chrome (not palette-scoped)
+crates/themr-cli/        `themr` binary: CLI subcommands and stdio MCP;
+                         pure tool logic in src/tools.rs
 docs/                    PRD, screenshots
 ```
 
 The engine has no framework, network, filesystem, or global state. It is the
-contract: this app, a future CLI, or a wasm consumer reads it. Do not import
-Leptos or `web-sys` there.
+contract: this app, the CLI, the MCP server, or a wasm consumer reads it. Do not
+import Leptos or `web-sys` there.
 
 ## Commands
 
 ```sh
 nix develop                              # Rust, Trunk, Binaryen
-cargo test -p themr-engine               # engine contract (70+ tests)
-cargo clippy -p themr-engine --all-targets -- -D warnings
+cargo test -p themr-engine -p themr-cli  # engine contract + CLI/MCP (128 tests)
+cargo clippy -p themr-engine -p themr-cli --all-targets -- -D warnings
 cargo check -p themr-studio --target wasm32-unknown-unknown
-cd crates/themr-studio && trunk serve    # http://127.0.0.1:5173
+cargo run -p themr-cli -- list
+cargo run -p themr-cli -- mcp             # stdio MCP server
+cd crates/themr-studio && trunk serve     # http://127.0.0.1:5173
 cd crates/themr-studio && trunk build --release
 ```
 
@@ -49,8 +53,9 @@ Binaryen. Trunk manages wasm-bindgen itself.
 1. **OKLCH is canonical.** Hex and CSS are generated. Never store hex as the
    edit source.
 2. **Native schema v1 round-trips byte-identically.** `cargo test -p
-   themr-engine` covers every preset and every export target. A change that
-   breaks this is a bug, not a formatting preference.
+   themr-engine` covers every preset and every export target, including
+   `slot_map`/`passthrough`. A change that breaks this is a bug, not a
+   formatting preference.
 3. **Exports are deterministic.** No `HashMap` iteration, no timestamps, no
    random ordering in rendered output.
 4. **Three layers stay separate.** Primitives are edited; semantic and syntax
@@ -60,22 +65,23 @@ Binaryen. Trunk manages wasm-bindgen itself.
 6. **History goes through `Studio`.** Slider input mutates the draft; `change`
    commits one entry. Undo must restore preset loads, imports, and fixes too.
 7. **Preset hex needs provenance.** `presets_data.rs` is generated from the
-   pinned tinted-theming commit recorded in `LICENSES.md`. Do not invent or
-   edit preset hex by hand; a scheme that lacks a role repeats its nearest
-   neighbour rather than inventing a colour.
-8. **Budget is enforced.** CI fails if the gzip total of the built site exceeds
-   230 KiB. Avoid `regex`, broad `web-sys` feature sets, and new runtime
+   pinned tinted-theming commit recorded in `LICENSES.md`; Wana Dark/Light are
+   project-original slot tables. Do not invent or edit preset hex by hand; a
+   scheme that lacks a role repeats its nearest neighbour rather than inventing
+   a colour.
+8. **Budget is measured.** CI prints the per-file and total gzip size; there is
+   no hard failure. Avoid `regex`, broad `web-sys` feature sets, and new runtime
    dependencies without measuring the wasm size first.
 9. **Accessibility is not optional.** Native controls, labels, visible focus,
    status not by colour alone. Preserve them when refactoring.
 
 ## Scope discipline
 
-MVP/P0 is complete. P1 work is listed in the PRD: extra preview scenes, CVD
-simulation, share URL, CSS/shadcn import, terminal config syntaxes, DTCG
-export, real editor theme exports, accessibility pass. Do not start post-MVP
-work (MCP server, CLI, accounts, AI generation, typography tokens) without the
-owner changing the PRD.
+MVP/P0 and the local MCP/CLI are complete. P1 work is listed in the PRD: CVD
+simulation, share URL, CSS/shadcn import, the remaining terminal configs, studio
+DTCG export, real editor theme exports, and the remaining accessibility pass.
+Do not start post-MVP work (remote MCP, accounts, AI generation, typography
+tokens) without the owner changing the PRD.
 
 Keep changes inside the named scope. An owner-approved brief that names this
 checkout, base, local branch, write paths and acceptance covers checks, fixes,
