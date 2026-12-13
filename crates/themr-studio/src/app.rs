@@ -338,7 +338,6 @@ pub fn App() -> impl IntoView {
                         <Icon name="eye"/>
                         "Inspect"
                     </button>
-                    <span class="sub">"dE ladder and contrast update as you drag"</span>
                 </div>
                 <div
                     class="stage"
