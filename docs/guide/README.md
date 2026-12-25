@@ -35,5 +35,5 @@ cd crates/themr-studio && trunk serve    # http://127.0.0.1:5173
 cargo run -q -p themr-cli -- show "Everforest Dark" --json
 ```
 
-The **Lessons** tab in the Guide dialog mirrors this path and keeps a checklist
+The **Lessons** section of the Guide dialog mirrors this path and keeps a checklist
 of the exercises in your browser.
