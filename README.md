@@ -51,6 +51,7 @@ crates/themr-engine/   pure Rust: colour math, model, checks, import, native, ex
 crates/themr-studio/   Leptos 0.8 CSR app
 crates/themr-cli/      `themr` binary: CLI subcommands and a local MCP server
 docs/PRD.md            scope and acceptance criteria
+docs/guide/            build-your-own design system course, with case studies
 AGENTS.md              working rules for coding agents
 ```
 
