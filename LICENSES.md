@@ -44,11 +44,28 @@ neighbour; it does not invent a colour. See `crates/themr-engine/src/presets_dat
 | Catppuccin Latte | [catppuccin/catppuccin](https://github.com/catppuccin/catppuccin) | MIT | `catppuccin-latte.yaml` |
 | Gruvbox Light | [morhetz/gruvbox](https://github.com/morhetz/gruvbox) | MIT/X11 (stated in README) | `gruvbox-light-medium.yaml` |
 | Everforest Light | [sainnhe/everforest](https://github.com/sainnhe/everforest) | MIT | `everforest-light-medium.yaml` |
+| Material | [ntpeters/base16-materialtheme-scheme](https://github.com/ntpeters/base16-materialtheme-scheme), after Mattia Astorino's Material Theme | MIT | `material.yaml` |
+| Material Palenight | [ntpeters/base16-materialtheme-scheme](https://github.com/ntpeters/base16-materialtheme-scheme), after Mattia Astorino's Material Theme | MIT | `material-palenight.yaml` |
+
+## Material 3 Baseline
+
+Not from tinted-theming. The values are the dark scheme that Google's
+[material-color-utilities](https://github.com/material-foundation/material-color-utilities)
+(Apache-2.0, npm `@material/material-color-utilities` 0.3.0, source commit
+`e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1`) produces from the M3 baseline seed
+`#6750A4`: `Scheme.dark(argbFromHex("#6750A4"))` plus the neutral tones 6, 17
+and 22 from `CorePalette.of(seed).n1`. M3 defines UI roles (primary, secondary,
+tertiary, error), not syntax hues, so each of our nine hues repeats the nearest
+role instead of inventing one; `crates/themr-engine/src/presets.rs` names the
+mapping. The accent points at `primary`.
 
 ## Notes on exclusions
 
-- **Material Palenight** was in the draft catalogue and dropped:
-  `marko-cerovac/material.nvim` is GPL-2.0. Kanagawa Dragon (MIT) took its slot.
+- **Material Palenight** was first dropped because the draft attributed it to
+  `marko-cerovac/material.nvim` (GPL-2.0). The tinted-theming file is authored by
+  Nate Peterson and comes from `ntpeters/base16-materialtheme-scheme` (MIT), so it
+  is bundled from that source. The original Material Theme by Mattia Astorino is
+  now the commercial Vira theme; it is credited for the design, not redistributed.
 - **Sonokai, Cyberdream, Melange, Poimandres, Bamboo, Kanso, Mellow** are popular
   but have no base16/base24 entry at the pinned commit; they are not bundled.
   Import your own base16 YAML instead.

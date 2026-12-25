@@ -325,6 +325,7 @@ mod tests {
             "Ayu Light",
             "Catppuccin Latte",
             "Everforest Light",
+            "Material Palenight",
             "One Dark",
             "Solarized Dark",
             "Solarized Light",

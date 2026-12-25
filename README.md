@@ -22,7 +22,7 @@ numbers, export to wherever the palette is consumed.
   dictionary, inline role help, MCP/AI instructions, and a hover inspector on
   the previews.
 - **Custom presets.** Saved palettes join the preset select and survive a switch.
-- **26 curated presets** with pinned upstream provenance in
+- **29 curated presets** with pinned upstream provenance in
   [LICENSES.md](LICENSES.md).
 - **No backend.** Static build, localStorage persistence, no network calls.
 - **The workbench themes itself.** The whole chrome follows the palette live,
