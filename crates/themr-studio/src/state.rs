@@ -53,6 +53,7 @@ pub enum Workspace {
     Preview,
     Type,
     Map,
+    Ramp,
 }
 
 #[derive(Clone, Copy)]

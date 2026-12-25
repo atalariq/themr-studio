@@ -123,6 +123,13 @@ check "map draws a reference" "17" \
     "$(js '(async () => { const s = document.querySelector(".map-refs select"); s.value = "Everforest Dark"; s.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return String(document.querySelectorAll(".map-ghost").length); })()')"
 check "axe Map" "0" "$(ws_axe)"
 check "map closes" "false" "$(ws_open Map map-workspace)"
+check "ramp opens" "true" "$(ws_open Ramp ramp-workspace)"
+check "ramp has every tone" "15" \
+    "$(js 'String(document.querySelectorAll(".ramp-stop").length)')"
+check "ramp assign is one undo" "true" \
+    "$(js '(async () => { const note = () => document.querySelector(".ramp-note").textContent; const before = note(); const stop = [...document.querySelectorAll(".ramp-stop")].find(li => li.querySelector(".ramp-chip").textContent.trim() === "40"); stop.querySelector("button").click(); await new Promise(r => setTimeout(r, 300)); const moved = note() !== before; [...document.querySelectorAll("header button")].find(b => b.textContent.includes("Undo")).click(); await new Promise(r => setTimeout(r, 300)); return String(moved && note() === before); })()')"
+check "axe Ramp" "0" "$(ws_axe)"
+check "ramp closes" "false" "$(ws_open Ramp ramp-workspace)"
 
 printf '\nexport\n'
 check "native schema" "themr.palette/1" \

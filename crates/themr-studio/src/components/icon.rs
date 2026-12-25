@@ -32,6 +32,7 @@ fn paths(name: &str) -> &'static [&'static str] {
             "M18.5 11.5h.01",
         ],
         "type" => &["M4 7V4h16v3", "M9 20h6", "M12 4v16"],
+        "ramp" => &["M4 20h3V9H4z", "M10.5 20h3V6h-3z", "M17 20h3V3h-3z"],
         "map" => &[
             "M3 3v18h18",
             "M8 15h.01",

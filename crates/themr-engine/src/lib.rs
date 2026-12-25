@@ -13,6 +13,7 @@ pub mod map;
 pub mod model;
 pub mod native;
 pub mod presets;
+pub mod ramp;
 pub mod share;
 
 pub use checks::{

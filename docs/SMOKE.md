@@ -41,6 +41,10 @@ saved palettes, and it closes its browser session and server on exit.
 | map plots every primitive | All 17 primitives appear in the map's table |
 | map draws a reference | Choosing a reference preset draws one ghost point per primitive |
 | axe Map | axe-core finds nothing outside the colour-contrast rule in the map |
+| ramp opens / closes | The Ramp header button toggles the tonal ramp workspace |
+| ramp has every tone | All 15 tones render |
+| ramp assign is one undo | Assigning a tone moves the primitive, and one Undo restores it |
+| axe Ramp | axe-core finds nothing outside the colour-contrast rule in the ramp |
 | native schema | The native target emits parseable JSON with `themr.palette/1` |
 | design has foundations | DESIGN.md still carries the foundations section |
 | preset survives reload | The working palette is restored from storage |

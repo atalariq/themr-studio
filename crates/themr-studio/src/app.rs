@@ -15,6 +15,7 @@ use crate::components::oklch_map::OklchMap;
 use crate::components::preview::Preview;
 use crate::components::settings::Settings;
 use crate::components::token_rail::TokenRail;
+use crate::components::tonal_ramp::TonalRamp;
 use crate::components::type_workspace::TypeWorkspace;
 use crate::state::{Scene, Studio, Workspace};
 use crate::storage;
@@ -353,6 +354,7 @@ pub fn App() -> impl IntoView {
                 {[
                     (Workspace::Type, "type", "Type", "Typography workspace"),
                     (Workspace::Map, "map", "Map", "OKLCH map of the palette"),
+                    (Workspace::Ramp, "ramp", "Ramp", "Tonal ramp for one hue"),
                 ]
                     .into_iter()
                     .map(|(ws, icon, label, title)| view! {
@@ -516,6 +518,9 @@ pub fn App() -> impl IntoView {
                 </Show>
                 <Show when=move || workspace.get() == Workspace::Map>
                     <OklchMap studio workspace/>
+                </Show>
+                <Show when=move || workspace.get() == Workspace::Ramp>
+                    <TonalRamp studio workspace/>
                 </Show>
             </main>
 

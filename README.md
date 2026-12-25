@@ -17,6 +17,8 @@ numbers, export to wherever the palette is consumed.
 - **An OKLCH map.** Every primitive plotted as lightness × chroma and on a hue
   wheel, with up to three presets overlaid and per-primitive ΔE, so "a touch of
   Gruvbox" becomes a number.
+- **A tonal ramp.** One hue at every tone, kept inside sRGB, with contrast on
+  the page and one-click assignment to a primitive.
 - **A Type workspace.** Font pairings, two faces, weights, scale, leading,
   measure and a live specimen, stored on the palette and exported with it.
 - **Design system foundations.** Typography, spacing and motion travel through
