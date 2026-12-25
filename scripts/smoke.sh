@@ -104,6 +104,26 @@ print(",".join(sorted({v["id"] for v in d["data"]["violations"] if v["id"] != "c
     check "axe $scene" "0" "$bad"
 done
 
+printf '\nworkspaces\n'
+ws_open() { # header button label → workspace root class present after click
+    js "(() => { const b = [...document.querySelectorAll('header button')].find(x => x.textContent.trim() === '$1'); if (!b) return 'no-button'; b.click(); return new Promise(r => setTimeout(() => r(document.querySelector('.$2') ? 'true' : 'false'), 350)); })()"
+}
+ws_axe() {
+    agent-browser --session "$SESSION" a11y --json >"${TMPDIR:-/tmp}/themr-smoke-axe-ws.json" 2>/dev/null
+    python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(",".join(sorted({v["id"] for v in d["data"]["violations"] if v["id"] != "color-contrast"})) or 0)
+' "${TMPDIR:-/tmp}/themr-smoke-axe-ws.json" 2>/dev/null || echo axe-failed
+}
+check "map opens" "true" "$(ws_open Map map-workspace)"
+check "map plots every primitive" "17" \
+    "$(js 'String(document.querySelectorAll(".map-table tbody tr").length)')"
+check "map draws a reference" "17" \
+    "$(js '(async () => { const s = document.querySelector(".map-refs select"); s.value = "Everforest Dark"; s.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return String(document.querySelectorAll(".map-ghost").length); })()')"
+check "axe Map" "0" "$(ws_axe)"
+check "map closes" "false" "$(ws_open Map map-workspace)"
+
 printf '\nexport\n'
 check "native schema" "themr.palette/1" \
     "$(js '(async () => { const s = [...document.querySelectorAll("select")].find(x => [...x.options].some(o => o.value === "native")); s.value = "native"; s.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 300)); const doc = JSON.parse(document.querySelector("textarea[readonly]").value); return doc.schema; })()')"

@@ -14,6 +14,9 @@ numbers, export to wherever the palette is consumed.
   CSS and terminal configs are deliberately not emitted.
 - **Eight preview scenes.** App, editor, terminal, components, landing,
   dashboard, mobile, and docs.
+- **An OKLCH map.** Every primitive plotted as lightness × chroma and on a hue
+  wheel, with up to three presets overlaid and per-primitive ΔE, so "a touch of
+  Gruvbox" becomes a number.
 - **A Type workspace.** Font pairings, two faces, weights, scale, leading,
   measure and a live specimen, stored on the palette and exported with it.
 - **Design system foundations.** Typography, spacing and motion travel through

@@ -1045,16 +1045,44 @@ details.syntax summary { cursor: pointer; color: var(--ui-muted); font: 600 10.5
 .preview-pane { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .preview-pane.hidden { display: none; }
 .preview-pane .stage { flex: 1; min-height: 0; }
-.type-workspace {
+.workspace {
   height: 100%;
   overflow-y: auto;
   padding: 18px;
   background: var(--ui-bg);
   color: var(--ui-text);
 }
-.type-workspace-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-.type-workspace-head h2 { margin: 2px 0 4px; font-size: 24px; letter-spacing: -.025em; }
-.type-workspace-head .lede { max-width: 62ch; margin: 0; color: var(--ui-muted); line-height: 1.55; }
+.workspace-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.workspace-head h2 { margin: 2px 0 4px; font-size: 24px; letter-spacing: -.025em; }
+.workspace-head .lede { max-width: 62ch; margin: 0; color: var(--ui-muted); line-height: 1.55; }
+
+/* OKLCH map: points carry the palette's own colours; chrome stays neutral. */
+.map-refs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+.map-refs label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ui-muted); }
+.map-summary { margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+.map-means { margin: 0 0 12px; padding-left: 18px; color: var(--ui-muted); font-size: 13px; }
+.map-plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.map-plots figure { margin: 0; padding: 10px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-panel); }
+.map-plots svg { width: 100%; height: auto; display: block; }
+.map-plots figcaption { margin-top: 6px; font-size: 12px; color: var(--ui-muted); }
+.map-gamut { fill: color-mix(in oklab, var(--ui-text) 8%, transparent); stroke: color-mix(in oklab, var(--ui-text) 25%, transparent); stroke-width: 1; }
+.map-axis { stroke: var(--ui-muted); stroke-width: 1; }
+.map-grid, .map-ring { stroke: color-mix(in oklab, var(--ui-text) 12%, transparent); stroke-width: 1; fill: none; }
+.map-tick { fill: var(--ui-muted); font-size: 9px; font-variant-numeric: tabular-nums; }
+.map-dot { stroke: var(--ui-text); stroke-width: 1; }
+.map-dot.focus { stroke: var(--ui-accent); stroke-width: 3; }
+.map-trail { stroke: color-mix(in oklab, var(--ui-text) 30%, transparent); stroke-width: 1; }
+.map-ladder ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.map-ladder li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 13px; }
+.map-val { font: 11.5px/1.5 var(--mono); color: var(--ui-muted); }
+.map-val.fail { color: var(--ui-danger); }
+.map-swatch { display: inline-block; width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--ui-border); vertical-align: middle; }
+.map-key { font-weight: 500; }
+.map-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.map-table th, .map-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--ui-border); }
+.map-table tr.focus { background: color-mix(in oklab, var(--ui-accent) 12%, transparent); }
+.map-pick { display: inline-flex; gap: 6px; align-items: center; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 2px; }
+.map-pick:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 .type-workspace .type-panel { border-bottom: 0; }
 
 /* Editor detail */

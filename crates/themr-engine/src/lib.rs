@@ -9,6 +9,7 @@ pub mod export;
 pub mod foundations;
 pub mod history;
 pub mod import;
+pub mod map;
 pub mod model;
 pub mod native;
 pub mod presets;

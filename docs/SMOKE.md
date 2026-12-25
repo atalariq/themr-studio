@@ -37,6 +37,10 @@ saved palettes, and it closes its browser session and server on exit.
 | scene tabs | The preview picker has eight tabs |
 | renders App … Docs | Each tab mounts its own scene root, so a scene cannot render the wrong panel |
 | axe App … Docs | axe-core finds nothing outside the colour-contrast rule in each of the eight scenes |
+| map opens / closes | The Map header button toggles the OKLCH map workspace |
+| map plots every primitive | All 17 primitives appear in the map's table |
+| map draws a reference | Choosing a reference preset draws one ghost point per primitive |
+| axe Map | axe-core finds nothing outside the colour-contrast rule in the map |
 | native schema | The native target emits parseable JSON with `themr.palette/1` |
 | design has foundations | DESIGN.md still carries the foundations section |
 | preset survives reload | The working palette is restored from storage |

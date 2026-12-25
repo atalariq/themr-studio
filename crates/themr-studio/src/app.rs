@@ -11,11 +11,12 @@ use crate::chrome::chrome_vars;
 use crate::components::checks::Checks;
 use crate::components::guide::{Guide, Welcome};
 use crate::components::icon::Icon;
+use crate::components::oklch_map::OklchMap;
 use crate::components::preview::Preview;
 use crate::components::settings::Settings;
 use crate::components::token_rail::TokenRail;
 use crate::components::type_workspace::TypeWorkspace;
-use crate::state::{Scene, Studio};
+use crate::state::{Scene, Studio, Workspace};
 use crate::storage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,7 +93,7 @@ pub fn App() -> impl IntoView {
     let welcome_open = RwSignal::new(!storage::onboarded());
     let guide_open = RwSignal::new(false);
     let settings_open = RwSignal::new(false);
-    let type_open = RwSignal::new(false);
+    let workspace = RwSignal::new(Workspace::Preview);
     let inspect = RwSignal::new(false);
     // A palette that arrived in the link fragment, held until the owner says
     // load it. Opening a link never replaces the working palette on its own.
@@ -349,16 +350,26 @@ pub fn App() -> impl IntoView {
                     }}
                 </select>
 
-                <button
-                    type="button"
-                    class="btn toggle"
-                    aria-pressed=move || type_open.get().to_string()
-                    title="Typography workspace"
-                    on:click=move |_| type_open.update(|value| *value = !*value)
-                >
-                    <Icon name="type"/>
-                    "Type"
-                </button>
+                {[
+                    (Workspace::Type, "type", "Type", "Typography workspace"),
+                    (Workspace::Map, "map", "Map", "OKLCH map of the palette"),
+                ]
+                    .into_iter()
+                    .map(|(ws, icon, label, title)| view! {
+                        <button
+                            type="button"
+                            class="btn toggle"
+                            aria-pressed=move || (workspace.get() == ws).to_string()
+                            title=title
+                            on:click=move |_| workspace.update(|w| {
+                                *w = if *w == ws { Workspace::Preview } else { ws };
+                            })
+                        >
+                            <Icon name=icon/>
+                            {label}
+                        </button>
+                    })
+                    .collect_view()}
 
                 <button
                     type="button"
@@ -428,7 +439,7 @@ pub fn App() -> impl IntoView {
 
             <main>
                 <h2 class="visually-hidden">"Preview"</h2>
-                <div class="preview-pane" class:hidden=move || type_open.get()>
+                <div class="preview-pane" class:hidden=move || workspace.get() != Workspace::Preview>
                 <div class="tabs">
                     <div
                         class="tablist"
@@ -500,8 +511,11 @@ pub fn App() -> impl IntoView {
                     {move || format!("{} preview shown", scene.get().label())}
                 </span>
                 </div>
-                <Show when=move || type_open.get()>
-                    <TypeWorkspace studio open=type_open/>
+                <Show when=move || workspace.get() == Workspace::Type>
+                    <TypeWorkspace studio workspace/>
+                </Show>
+                <Show when=move || workspace.get() == Workspace::Map>
+                    <OklchMap studio workspace/>
                 </Show>
             </main>
 

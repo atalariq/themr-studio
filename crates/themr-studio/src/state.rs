@@ -47,6 +47,14 @@ impl Scene {
     }
 }
 
+/// What the main pane shows: the preview scenes or one foundation workspace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Workspace {
+    Preview,
+    Type,
+    Map,
+}
+
 #[derive(Clone, Copy)]
 pub struct Studio {
     pub history: RwSignal<History<Palette>>,
