@@ -1,6 +1,7 @@
 pub mod checks;
 pub mod guide;
 pub mod icon;
+pub mod lessons;
 pub mod oklch_map;
 pub mod preview;
 pub mod settings;

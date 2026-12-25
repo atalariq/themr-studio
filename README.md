@@ -23,6 +23,9 @@ numbers, export to wherever the palette is consumed.
   measure and a live specimen, stored on the palette and exported with it.
 - **Design system foundations.** Typography, spacing and motion travel through
   the native file, DESIGN.md and PROMPT.md; scheme targets ignore them.
+- **Lessons.** A short course in building your own design system, from colour
+  theory to components, with exercises that open the tool they need. The full
+  chapters and case studies live in [`docs/guide/`](docs/guide/README.md).
 - **Guide and token inspector.** A first-run welcome, a searchable 38-role
   dictionary, inline role help, MCP/AI instructions, and a hover inspector on
   the previews.

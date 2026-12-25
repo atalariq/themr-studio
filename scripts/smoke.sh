@@ -131,6 +131,14 @@ check "ramp assign is one undo" "true" \
 check "axe Ramp" "0" "$(ws_axe)"
 check "ramp closes" "false" "$(ws_open Ramp ramp-workspace)"
 
+printf '\nlessons\n'
+check "guide lists lessons" "9" \
+    "$(js '(async () => { [...document.querySelectorAll("header button")].find(b => b.textContent.trim() === "Guide").click(); await new Promise(r => setTimeout(r, 400)); return String(document.querySelectorAll(".lesson").length); })()')"
+check "lesson tick is stored" "[\\\"colour\\\"]" \
+    "$(js '(async () => { localStorage.removeItem("themr.studio.lessons.v1"); document.querySelector("#lesson-colour").click(); await new Promise(r => setTimeout(r, 200)); const v = localStorage.getItem("themr.studio.lessons.v1"); document.querySelector("#lesson-colour").click(); return v; })()')"
+check "lesson opens its tool" "closed+map" \
+    "$(js '(async () => { [...document.querySelectorAll(".lesson button")].find(b => b.textContent.trim() === "Open Map").click(); await new Promise(r => setTimeout(r, 400)); const r = (document.querySelector("dialog.guide-dialog[open]") ? "open" : "closed") + "+" + (document.querySelector(".map-workspace") ? "map" : "none"); [...document.querySelectorAll("header button")].find(b => b.textContent.trim() === "Map").click(); return r; })()')"
+
 printf '\nexport\n'
 check "native schema" "themr.palette/1" \
     "$(js '(async () => { const s = [...document.querySelectorAll("select")].find(x => [...x.options].some(o => o.value === "native")); s.value = "native"; s.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 300)); const doc = JSON.parse(document.querySelector("textarea[readonly]").value); return doc.schema; })()')"

@@ -8,8 +8,9 @@ use leptos::prelude::*;
 use themr_engine::targets;
 
 use crate::components::icon::Icon;
+use crate::components::lessons::Lessons;
 use crate::role_help::{self, GROUPS, ROLES};
-use crate::state::Studio;
+use crate::state::{Studio, Workspace};
 use crate::storage;
 
 const MCP_CONFIG: &str = r#"{"mcpServers":{"themr":{"command":"themr","args":["mcp"]}}}"#;
@@ -27,7 +28,11 @@ const EXPORT_USE: &[(&str, &str)] = &[
 ];
 
 #[component]
-pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
+pub fn Guide(
+    open: RwSignal<bool>,
+    studio: Studio,
+    workspace: RwSignal<Workspace>,
+) -> impl IntoView {
     let dialog = NodeRef::<leptos::html::Dialog>::new();
     let query = RwSignal::new(String::new());
 
@@ -83,6 +88,7 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
                 <div class="guide-columns">
                     <nav class="guide-toc" aria-label="Guide sections">
                         <a href="#guide-start"><Icon name="book"/> "Start here"</a>
+                        <a href="#guide-lessons"><Icon name="check"/> "Lessons"</a>
                         <a href="#guide-foundations"><Icon name="grid"/> "Foundations"</a>
                         <a href="#guide-dictionary"><Icon name="palette"/> "Token dictionary"</a>
                         <a href="#guide-workflow"><Icon name="arrow-right"/> "Workflow"</a>
@@ -114,6 +120,17 @@ pub fn Guide(open: RwSignal<bool>, studio: Studio) -> impl IntoView {
                                      network call. Use the " <strong>"Guide"</strong> " button any time."
                                 </p>
                             </div>
+                        </section>
+
+                        <section id="guide-lessons" class="guide-section">
+                            <p class="eyebrow">"Lessons"</p>
+                            <h3>"Build your own design system"</h3>
+                            <p>
+                                "A short course with Wana as the running project. Each lesson is a
+                                 summary of a chapter in docs/guide, an exercise to tick off, and the
+                                 tool it needs. The studio checks your numbers; the choices stay yours."
+                            </p>
+                            <Lessons open workspace/>
                         </section>
 
                         <section id="guide-foundations" class="guide-section">

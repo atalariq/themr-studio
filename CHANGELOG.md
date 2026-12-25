@@ -7,6 +7,8 @@ Semantic Versioning.
 
 ### Added
 
+- Lessons in the Guide: nine chapter summaries from `docs/guide/`, each with an
+  exercise to tick off and a button that opens the Map, Ramp or Type workspace.
 - An OKLCH map workspace: lightness × chroma with the sRGB ceiling, a hue wheel,
   the neutral ladder, and up to three reference palettes drawn as dashed ghosts
   with per-primitive ΔE.

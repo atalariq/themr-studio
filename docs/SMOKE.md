@@ -45,6 +45,9 @@ saved palettes, and it closes its browser session and server on exit.
 | ramp has every tone | All 15 tones render |
 | ramp assign is one undo | Assigning a tone moves the primitive, and one Undo restores it |
 | axe Ramp | axe-core finds nothing outside the colour-contrast rule in the ramp |
+| guide lists lessons | The Guide's Lessons section shows all nine chapters |
+| lesson tick is stored | Ticking an exercise persists in localStorage |
+| lesson opens its tool | A lesson's tool button closes the Guide and opens that workspace |
 | native schema | The native target emits parseable JSON with `themr.palette/1` |
 | design has foundations | DESIGN.md still carries the foundations section |
 | preset survives reload | The working palette is restored from storage |

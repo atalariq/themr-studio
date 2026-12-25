@@ -1084,6 +1084,17 @@ details.syntax summary { cursor: pointer; color: var(--ui-muted); font: 600 10.5
 .map-pick { display: inline-flex; gap: 6px; align-items: center; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 2px; }
 .map-pick:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 
+/* Lessons */
+.lessons-progress { margin: 0 0 8px; color: var(--ui-muted); font-size: 13px; }
+.lessons { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.lesson { padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-panel); }
+.lesson h4 { margin: 0 0 4px; }
+.lesson p { margin: 0 0 8px; line-height: 1.5; }
+.lesson-do { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+.lesson-do input { margin-top: 3px; }
+.lesson-links { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.lesson-links a { color: var(--ui-accent); display: inline-flex; gap: 4px; align-items: center; }
+
 /* Tonal ramp */
 .ramp-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin-bottom: 8px; }
 .ramp-controls label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ui-muted); min-width: 160px; }

@@ -729,7 +729,7 @@ pub fn App() -> impl IntoView {
             </Show>
 
             <Settings open=settings_open studio=studio theme_workbench=theme_workbench/>
-            <Guide open=guide_open studio=studio/>
+            <Guide open=guide_open studio=studio workspace/>
             <Welcome open=welcome_open guide=guide_open/>
         </div>
     }

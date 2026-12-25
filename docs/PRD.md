@@ -74,6 +74,7 @@ palette staying the source of truth across all of it.
 | Native format | schema `themr.palette/1`, lossless mappings, slot map/passthrough, unknown keys preserved, byte-identical round-trip across all presets and targets |
 | CLI/MCP | `themr` binary: `list`, `show`, `audit`, `fix`, `export`, `import`, `compare`, and a stdio MCP server with seven read/compute tools; 30 tests |
 | Guide | In-app guide, first-run welcome, searchable 38-role dictionary, inline role help, MCP/AI instructions |
+| Lessons | A Guide section that summarises the nine chapters of `docs/guide/`, with one exercise checkbox each (stored in localStorage), a button that opens the Map, Ramp or Type workspace, and a link to the full chapter. A missing chapter file fails the build |
 | Custom presets | Saved palettes join the preset select and survive switching; type and foundations are palette data |
 | Sharing | The palette travels in the URL fragment as base64url native JSON (Wana Dark: 4.3 KB). A link offers to load; it never replaces the working palette on its own, and the fragment is cleared once read. |
 | Inspector | Hover a preview element to see its original token, hex and purpose, even during simulation |
@@ -187,6 +188,7 @@ new preset is checked rather than silently shipped.
 - [x] Eight preview scenes plus the Type workspace.
 - [x] OKLCH map workspace with reference overlays.
 - [x] Tonal ramp workspace; assigning a tone is one undo step.
+- [x] Lessons in the Guide, backed by the `docs/guide/` course.
 
 ## 7. Known issues
 
@@ -288,6 +290,10 @@ lands and round-trips without a v2 — the workbench just does not edit it.
     owner chose and changes nothing until a tone is assigned (§4.3 still rules
     out AI palette generation). Tone is OKLCH L × 100, not M3's CIE L\*, so the
     studio keeps one colour space; the guide names the difference.
+23. **The course lives in the repo, the app carries summaries:** chapters are
+    Markdown in `docs/guide/` and stay out of the wasm; Lessons ships a summary,
+    an exercise and a tool button per chapter, and `include_str!` makes a
+    missing chapter a build error.
 
 ## 9. Next session entry point
 
