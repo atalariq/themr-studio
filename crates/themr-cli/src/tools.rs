@@ -5,34 +5,61 @@
 //! are unit tested without an MCP client and the CLI `--json` output is the
 //! same document the tools return.
 
+use std::collections::BTreeMap;
+
 use clap::ValueEnum;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use themr_engine::export::base16::base24_slots;
 use themr_engine::{
-    Fix, Palette, apply_fix, audit, filename_for, format_oklch, from_native_json, import_scheme,
-    is_native_json, oklch_to_hex, preset, preset_names, render_target, to_native_json,
+    Fix, FusionSource, FusionSpec, Palette, PrimitiveKey, apply_fix, audit, compare_palettes,
+    filename_for, format_oklch, from_native_json, fuse, import_scheme, is_native_json,
+    oklch_to_hex, preset, preset_names, render_target, to_native_json,
 };
 
+/// Whether a tool failure comes from bad caller input or a runtime/bridge error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolErrorKind {
+    InvalidParams,
+    Internal,
+}
+
 /// A failure the caller can report as-is: a bad palette reference, an unknown
-/// target, a check that has nothing to fix.
+/// target, a check that has nothing to fix, or a local bridge runtime failure.
 #[derive(Debug)]
-pub struct ToolError(String);
+pub struct ToolError {
+    kind: ToolErrorKind,
+    message: String,
+}
 
 impl ToolError {
     pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self {
+            kind: ToolErrorKind::InvalidParams,
+            message: message.into(),
+        }
+    }
+
+    pub fn internal(message: impl Into<String>) -> Self {
+        Self {
+            kind: ToolErrorKind::Internal,
+            message: message.into(),
+        }
+    }
+
+    pub fn kind(&self) -> ToolErrorKind {
+        self.kind
     }
 
     pub fn message(&self) -> &str {
-        &self.0
+        &self.message
     }
 }
 
 impl std::fmt::Display for ToolError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -169,6 +196,90 @@ pub struct CompareReport {
     pub slots: usize,
     pub changed: usize,
     pub diffs: Vec<SlotDiff>,
+}
+
+fn default_weight() -> f64 {
+    1.0
+}
+
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct FuseSourceInput {
+    /// Preset name or inline native JSON document.
+    pub palette: String,
+    #[serde(default = "default_weight")]
+    pub weight: f64,
+    #[serde(default)]
+    pub neutrals_weight: Option<f64>,
+    #[serde(default)]
+    pub text_weight: Option<f64>,
+    #[serde(default)]
+    pub accents_weight: Option<f64>,
+}
+
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct FuseOptions {
+    #[serde(default)]
+    pub name: String,
+    pub sources: Vec<FuseSourceInput>,
+    #[serde(default)]
+    pub locks: BTreeMap<String, usize>,
+    #[serde(default)]
+    pub foundations_from: usize,
+    #[serde(default)]
+    pub mappings_from: usize,
+    #[serde(default)]
+    pub auto_fit_contrast: bool,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct FuseReport {
+    pub palette: Value,
+    pub warnings: Vec<String>,
+    pub clamped_primitives: Vec<String>,
+    pub auto_fixed_checks: Vec<String>,
+    pub failures_after: usize,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MultiCompareSummary {
+    pub name: String,
+    pub mode: String,
+    pub fail_count: usize,
+    pub total_checks: usize,
+    pub text_bg_ratio: f64,
+    pub accent_bg_ratio: f64,
+    pub worst_ratio: f64,
+    pub ladder_pass: bool,
+    pub mean_delta_from_primary: f64,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MultiCompareCell {
+    pub hex: String,
+    pub oklch: String,
+    pub delta_e_from_primary: f64,
+    pub dl: f64,
+    pub dc: f64,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MultiCompareRow {
+    pub key: String,
+    pub group: String,
+    pub cells: Vec<MultiCompareCell>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MultiCompareReport {
+    pub palettes: Vec<MultiCompareSummary>,
+    pub rows: Vec<MultiCompareRow>,
 }
 
 /// The engine's ladder threshold: below this two neutral steps read as one.
@@ -401,6 +512,121 @@ pub fn compare_palette(left: &str, right: &str) -> Result<CompareReport, ToolErr
     ))
 }
 
+pub fn compare_palettes_multi_resolved(
+    palettes: &[Palette],
+) -> Result<MultiCompareReport, ToolError> {
+    let matrix = compare_palettes(palettes).map_err(|e| ToolError::new(e.to_string()))?;
+    Ok(MultiCompareReport {
+        palettes: matrix
+            .palettes
+            .into_iter()
+            .map(|p| MultiCompareSummary {
+                name: p.name,
+                mode: p.mode.as_str().to_string(),
+                fail_count: p.fail_count,
+                total_checks: p.total_checks,
+                text_bg_ratio: p.text_bg_ratio,
+                accent_bg_ratio: p.accent_bg_ratio,
+                worst_ratio: p.worst_ratio,
+                ladder_pass: p.ladder_pass,
+                mean_delta_from_primary: p.mean_delta_from_primary,
+            })
+            .collect(),
+        rows: matrix
+            .rows
+            .into_iter()
+            .map(|r| MultiCompareRow {
+                key: r.key.as_str().to_string(),
+                group: match r.group {
+                    themr_engine::map::Group::Neutral => "neutral",
+                    themr_engine::map::Group::Text => "text",
+                    themr_engine::map::Group::Hue => "hue",
+                }
+                .to_string(),
+                cells: r
+                    .cells
+                    .into_iter()
+                    .map(|c| MultiCompareCell {
+                        hex: c.hex,
+                        oklch: format_oklch(c.oklch),
+                        delta_e_from_primary: c.delta_e_from_primary,
+                        dl: c.dl,
+                        dc: c.dc,
+                    })
+                    .collect(),
+            })
+            .collect(),
+    })
+}
+
+#[allow(dead_code)]
+pub fn compare_palettes_multi(inputs: &[String]) -> Result<MultiCompareReport, ToolError> {
+    let mut palettes = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        palettes.push(resolve_palette(input)?);
+    }
+    compare_palettes_multi_resolved(&palettes)
+}
+
+pub fn fuse_palettes_resolved(
+    name: String,
+    sources: Vec<FusionSource>,
+    raw_locks: &BTreeMap<String, usize>,
+    foundations_from: usize,
+    mappings_from: usize,
+    auto_fit_contrast: bool,
+) -> Result<FuseReport, ToolError> {
+    let mut locks = BTreeMap::new();
+    for (k, &idx) in raw_locks {
+        let key = PrimitiveKey::from_name(k)
+            .ok_or_else(|| ToolError::new(format!("unknown primitive lock key: {k}")))?;
+        locks.insert(key, idx);
+    }
+    let spec = FusionSpec {
+        name,
+        sources,
+        locks,
+        foundations_from,
+        mappings_from,
+        auto_fit_contrast,
+    };
+    let outcome = fuse(&spec).map_err(|e| ToolError::new(e.to_string()))?;
+    let failures_after = audit(&outcome.palette).failures();
+    Ok(FuseReport {
+        palette: native_value(&outcome.palette)?,
+        warnings: outcome.warnings,
+        clamped_primitives: outcome
+            .clamped_primitives
+            .into_iter()
+            .map(|k| k.as_str().to_string())
+            .collect(),
+        auto_fixed_checks: outcome.auto_fixed_checks,
+        failures_after,
+    })
+}
+
+pub fn fuse_palettes(options: &FuseOptions) -> Result<FuseReport, ToolError> {
+    let mut sources = Vec::with_capacity(options.sources.len());
+    for s in &options.sources {
+        let palette = resolve_palette(&s.palette)?;
+        sources.push(FusionSource {
+            palette,
+            weight: s.weight,
+            neutrals_weight: s.neutrals_weight,
+            text_weight: s.text_weight,
+            accents_weight: s.accents_weight,
+        });
+    }
+    fuse_palettes_resolved(
+        options.name.clone(),
+        sources,
+        &options.locks,
+        options.foundations_from,
+        options.mappings_from,
+        options.auto_fit_contrast,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -551,5 +777,46 @@ mod tests {
         let report = compare_palette("Wana Dark", "Wana Dark").unwrap();
         assert_eq!(report.changed, 0);
         assert_eq!(report.slots, 24);
+    }
+
+    #[test]
+    fn fuse_palettes_blends_and_returns_native_json() {
+        let report = fuse_palettes(&FuseOptions {
+            name: "Wana + Nord".into(),
+            sources: vec![
+                FuseSourceInput {
+                    palette: "Wana Dark".into(),
+                    weight: 0.6,
+                    neutrals_weight: None,
+                    text_weight: None,
+                    accents_weight: None,
+                },
+                FuseSourceInput {
+                    palette: "Nord".into(),
+                    weight: 0.4,
+                    neutrals_weight: None,
+                    text_weight: None,
+                    accents_weight: None,
+                },
+            ],
+            locks: BTreeMap::new(),
+            foundations_from: 0,
+            mappings_from: 0,
+            auto_fit_contrast: true,
+        })
+        .unwrap();
+        assert_eq!(report.palette["schema"], "themr.palette/1");
+        assert_eq!(report.palette["name"], "Wana + Nord");
+        assert_eq!(report.failures_after, 0);
+    }
+
+    #[test]
+    fn multi_compare_returns_all_seventeen_rows() {
+        let report =
+            compare_palettes_multi(&["Wana Dark".into(), "Nord".into(), "Everforest Dark".into()])
+                .unwrap();
+        assert_eq!(report.palettes.len(), 3);
+        assert_eq!(report.rows.len(), 17);
+        assert_eq!(report.rows[0].key, "bg");
     }
 }

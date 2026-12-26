@@ -1,4 +1,5 @@
-//! The MCP server: seven tools over the pure functions in [`crate::tools`].
+//! The MCP server: 8 offline tools over the pure functions in [`crate::tools`],
+//! plus 4 optional live-multiplayer tools backed by [`crate::bridge::BridgeClient`].
 //!
 //! stdout belongs to the protocol, so the only output on it is JSON-RPC. All
 //! diagnostics go to stderr (help, parse failures) and the tools never panic:
@@ -13,26 +14,39 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::bridge::{BridgeClient, Proposal, RoomState, TokenNote};
 use crate::tools::{
-    self, AuditReport, CompareReport, ExportReport, FixOutcome, ImportFormat, PresetList,
+    self, AuditReport, CompareReport, ExportReport, FixOutcome, FuseOptions, FuseReport,
+    ImportFormat, PresetList, ToolErrorKind,
 };
 
 #[derive(Debug, Clone)]
 pub struct ThemrServer {
     tool_router: ToolRouter<Self>,
+    bridge: Option<BridgeClient>,
 }
 
 impl ThemrServer {
-    pub fn new() -> Self {
+    pub fn new(bridge: Option<BridgeClient>) -> Self {
         Self {
             tool_router: Self::tool_router(),
+            bridge,
         }
+    }
+
+    fn require_bridge(&self) -> Result<&BridgeClient, ErrorData> {
+        self.bridge.as_ref().ok_or_else(|| {
+            ErrorData::internal_error(
+                "live bridge is not configured; start `themr bridge` and pass --bridge <url> --token <agent_token> (or set THEMR_BRIDGE_URL and THEMR_BRIDGE_TOKEN)",
+                None,
+            )
+        })
     }
 }
 
 impl Default for ThemrServer {
     fn default() -> Self {
-        Self::new()
+        Self::new(None)
     }
 }
 
@@ -77,8 +91,43 @@ pub struct CompareRequest {
     pub right: String,
 }
 
-fn invalid(error: tools::ToolError) -> ErrorData {
-    ErrorData::invalid_params(error.message().to_string(), None)
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposePaletteRequest {
+    /// Short title describing the proposed palette change.
+    pub title: String,
+    /// Why this change improves the palette.
+    #[serde(default)]
+    pub rationale: Option<String>,
+    /// Preset name or inline native themr JSON v1 document.
+    pub palette: String,
+    /// Request immediate co-edit when the user enabled Allow Direct Co-Edit.
+    #[serde(default)]
+    pub direct: bool,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct AddLiveNoteRequest {
+    /// Primitive name (`bg`, `text`, `green`, ...) or `general`.
+    pub primitive: String,
+    /// Short review note attached to that primitive.
+    pub note: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SetLiveCompareRequest {
+    /// Between 1 and 6 preset or WIP draft names for the Studio Compare view.
+    pub compare_list: Vec<String>,
+}
+
+fn map_tool_error(error: tools::ToolError) -> ErrorData {
+    match error.kind() {
+        ToolErrorKind::InvalidParams => {
+            ErrorData::invalid_params(error.message().to_string(), None)
+        }
+        ToolErrorKind::Internal => ErrorData::internal_error(error.message().to_string(), None),
+    }
 }
 
 #[tool_router]
@@ -101,7 +150,7 @@ impl ThemrServer {
     ) -> Result<Json<Value>, ErrorData> {
         tools::get_palette(&request.palette)
             .map(Json)
-            .map_err(invalid)
+            .map_err(map_tool_error)
     }
 
     #[tool(
@@ -114,7 +163,7 @@ impl ThemrServer {
     ) -> Result<Json<AuditReport>, ErrorData> {
         tools::audit_palette(&request.palette)
             .map(Json)
-            .map_err(invalid)
+            .map_err(map_tool_error)
     }
 
     #[tool(
@@ -127,7 +176,7 @@ impl ThemrServer {
     ) -> Result<Json<FixOutcome>, ErrorData> {
         tools::fix_palette(&request.palette, &request.check)
             .map(Json)
-            .map_err(invalid)
+            .map_err(map_tool_error)
     }
 
     #[tool(
@@ -141,7 +190,7 @@ impl ThemrServer {
         let notes = request.notes.unwrap_or_default();
         tools::export_palette(&request.palette, &request.target, &notes)
             .map(Json)
-            .map_err(invalid)
+            .map_err(map_tool_error)
     }
 
     #[tool(
@@ -154,7 +203,7 @@ impl ThemrServer {
     ) -> Result<Json<Value>, ErrorData> {
         tools::import_palette(request.format, &request.content)
             .map(Json)
-            .map_err(invalid)
+            .map_err(map_tool_error)
     }
 
     #[tool(
@@ -167,25 +216,108 @@ impl ThemrServer {
     ) -> Result<Json<CompareReport>, ErrorData> {
         tools::compare_palette(&request.left, &request.right)
             .map(Json)
-            .map_err(invalid)
+            .map_err(map_tool_error)
+    }
+
+    #[tool(
+        name = "fuse_palettes",
+        description = "Deterministically blend 2..=6 palettes in OKLCH space with optional per-layer weights, primitive locks, gamut clamping, and contrast auto-fit."
+    )]
+    fn fuse_palettes(
+        &self,
+        Parameters(request): Parameters<FuseOptions>,
+    ) -> Result<Json<FuseReport>, ErrorData> {
+        tools::fuse_palettes(&request)
+            .map(Json)
+            .map_err(map_tool_error)
+    }
+
+    #[tool(
+        name = "get_live_state",
+        description = "Read the active palette, WIP draft names, compare list, connected agents, proposals, and notes from a running local `themr bridge`."
+    )]
+    async fn get_live_state(&self) -> Result<Json<RoomState>, ErrorData> {
+        let bridge = self.require_bridge()?;
+        bridge.get_state().await.map(Json).map_err(map_tool_error)
+    }
+
+    #[tool(
+        name = "propose_palette",
+        description = "Submit a palette proposal (with automatic contrast audit diff) to the running `themr bridge` for review in the Studio Live panel."
+    )]
+    async fn propose_palette(
+        &self,
+        Parameters(request): Parameters<ProposePaletteRequest>,
+    ) -> Result<Json<Proposal>, ErrorData> {
+        let bridge = self.require_bridge()?;
+        let palette = tools::get_palette(&request.palette).map_err(map_tool_error)?;
+        bridge
+            .propose_palette(
+                request.title,
+                request.rationale.unwrap_or_default(),
+                palette,
+                request.direct,
+            )
+            .await
+            .map(Json)
+            .map_err(map_tool_error)
+    }
+
+    #[tool(
+        name = "add_live_note",
+        description = "Attach a short primitive-scoped (or `general`) review note to the running `themr bridge` session."
+    )]
+    async fn add_live_note(
+        &self,
+        Parameters(request): Parameters<AddLiveNoteRequest>,
+    ) -> Result<Json<TokenNote>, ErrorData> {
+        let bridge = self.require_bridge()?;
+        bridge
+            .add_note(request.primitive, request.note)
+            .await
+            .map(Json)
+            .map_err(map_tool_error)
+    }
+
+    #[tool(
+        name = "set_live_compare",
+        description = "Update the Studio Compare palette list (1..=6 names) on the running `themr bridge`."
+    )]
+    async fn set_live_compare(
+        &self,
+        Parameters(request): Parameters<SetLiveCompareRequest>,
+    ) -> Result<Json<Value>, ErrorData> {
+        let bridge = self.require_bridge()?;
+        bridge
+            .set_compare(request.compare_list)
+            .await
+            .map(Json)
+            .map_err(map_tool_error)
     }
 }
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for ThemrServer {
     fn get_info(&self) -> ServerConfig {
+        let live_hint = match &self.bridge {
+            Some(client) => format!(
+                " Live bridge connected as agent '{}'; use get_live_state, propose_palette, add_live_note, and set_live_compare.",
+                client.agent_name()
+            ),
+            None => " Live bridge tools require --bridge and --token.".to_string(),
+        };
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("themr", env!("CARGO_PKG_VERSION")))
-            .with_instructions(
+            .with_instructions(format!(
                 "Colour workbench tools. Pass a preset name or an inline native palette; \
-                 nothing is written to disk.",
-            )
+                 offline tools never write to disk.{live_hint}"
+            ))
     }
 }
 
 /// Run the MCP server on stdio until the client closes the connection.
-pub async fn serve_stdio() -> Result<(), String> {
-    let service = ThemrServer::new()
+pub async fn serve_stdio(bridge: Option<BridgeClient>) -> Result<(), String> {
+    let service = ThemrServer::new(bridge)
         .serve(stdio())
         .await
         .map_err(|error| format!("could not start the MCP server: {error}"))?;
@@ -202,7 +334,7 @@ mod tests {
 
     /// The tool names are the contract with the client; nothing else pins them.
     #[test]
-    fn the_router_exposes_exactly_the_seven_tool_names() {
+    fn the_router_exposes_exactly_the_twelve_tool_names() {
         let mut names: Vec<String> = ThemrServer::tool_router()
             .list_all()
             .iter()
@@ -212,13 +344,18 @@ mod tests {
         assert_eq!(
             names,
             vec![
+                "add_live_note",
                 "audit_palette",
                 "compare_palette",
                 "export_palette",
                 "fix_palette",
+                "fuse_palettes",
+                "get_live_state",
                 "get_palette",
                 "import_palette",
                 "list_presets",
+                "propose_palette",
+                "set_live_compare",
             ]
         );
     }
@@ -233,6 +370,29 @@ mod tests {
                 "{} has no input schema",
                 tool.name
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn live_tools_report_an_internal_error_when_bridge_is_unconfigured() {
+        let server = ThemrServer::new(None);
+        match server.get_live_state().await {
+            Err(err) => {
+                assert_eq!(err.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
+                assert!(err.message.contains("themr bridge"), "{err:?}");
+            }
+            Ok(_) => panic!("expected an error when bridge is unconfigured"),
+        }
+    }
+
+    #[tokio::test]
+    async fn unreachable_bridge_maps_to_internal_error_not_invalid_params() {
+        let client =
+            BridgeClient::new("http://127.0.0.1:1", "tok".into(), "claude".into()).unwrap();
+        let server = ThemrServer::new(Some(client));
+        match server.get_live_state().await {
+            Err(err) => assert_eq!(err.code, rmcp::model::ErrorCode::INTERNAL_ERROR),
+            Ok(_) => panic!("expected connection error"),
         }
     }
 }

@@ -42,6 +42,10 @@ pub fn clear_fragment() {
 }
 
 pub fn take_shared() -> Option<Palette> {
+    let hash = location()?.hash().ok()?;
+    if !hash.starts_with(KEY) {
+        return None;
+    }
     let parsed = read_fragment();
     clear_fragment();
     parsed

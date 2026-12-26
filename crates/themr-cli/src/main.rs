@@ -1,30 +1,34 @@
-//! `themr`: one binary, two interfaces — a CLI for scripts and an MCP server
-//! for editors.
+//! `themr`: one binary, three interfaces — a CLI for scripts, an MCP server
+//! for editors, and an optional localhost-only collaboration bridge.
 //!
 //! Every subcommand works on a palette reference (a preset name or a native
 //! JSON document) and prints to stdout only what the caller can pipe onwards.
 //! Progress and changes go to stderr, so `themr fix ... > palette.json` stays
 //! machine-readable.
 
+mod bridge;
 mod mcp;
 mod tools;
 
+use std::collections::BTreeMap;
 use std::io::Read;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
 use themr_engine::{
-    DEFAULT_PRESET, HueKey, NeutralKey, Oklch, Palette, SemanticKey, SyntaxKey, TextKey,
-    format_oklch, oklch_to_hex,
+    DEFAULT_PRESET, FusionSource, HueKey, NeutralKey, Oklch, Palette, SemanticKey, SyntaxKey,
+    TextKey, format_oklch, oklch_to_hex,
 };
 
-use tools::{AuditReport, CompareReport, FixOutcome, ImportFormat, ToolError};
+use bridge::{BridgeClient, BridgeServer};
+use tools::{AuditReport, CompareReport, FixOutcome, FuseReport, ImportFormat, ToolError};
 
 #[derive(Parser)]
 #[command(
     name = "themr",
     version,
-    about = "Portable colour systems: audit, fix and export palettes, or serve them to an editor over MCP"
+    about = "Portable colour systems: audit, fix, fuse and export palettes, or serve them over MCP and local bridge"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -99,8 +103,57 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Fuse 2..=6 palettes in OKLCH space
+    Fuse {
+        /// Source palette as `<preset_or_file>[:weight]` (repeat 2..=6 times)
+        #[arg(long = "source", value_name = "REF[:WEIGHT]", required = true)]
+        sources: Vec<String>,
+        /// Name for the fused palette
+        #[arg(long, value_name = "NAME", default_value = "")]
+        name: String,
+        /// Automatically apply contrast fixes after blending
+        #[arg(long)]
+        auto_fit: bool,
+        /// Source index (0-based) to inherit foundations from
+        #[arg(long, default_value_t = 0)]
+        foundations_from: usize,
+        /// Source index (0-based) to inherit semantic/syntax mappings from
+        #[arg(long, default_value_t = 0)]
+        mappings_from: usize,
+        /// Lock a primitive to a specific source index, e.g. `--lock bg=0`
+        #[arg(long = "lock", value_name = "PRIMITIVE=INDEX")]
+        locks: Vec<String>,
+        /// Print full fusion report JSON (instead of bare native palette JSON)
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a localhost-only HTTP/SSE collaboration bridge for Studio + MCP agents
+    Bridge {
+        /// Port on 127.0.0.1 to bind
+        #[arg(long, default_value_t = 4321)]
+        port: u16,
+        /// Owner token for the Studio browser (generated randomly if omitted)
+        #[arg(long = "owner-token", value_name = "TOKEN")]
+        owner_token: Option<String>,
+        /// Agent token for `themr mcp` clients (generated randomly if omitted)
+        #[arg(long = "agent-token", alias = "token", value_name = "TOKEN")]
+        agent_token: Option<String>,
+        /// Optional native JSON file to load on start and write atomically on updates
+        #[arg(long, value_name = "PATH")]
+        file: Option<PathBuf>,
+    },
     /// Run the MCP server on stdio
-    Mcp,
+    Mcp {
+        /// Connect to a running local bridge (or set THEMR_BRIDGE_URL)
+        #[arg(long, value_name = "URL")]
+        bridge: Option<String>,
+        /// Session token for the bridge (or set THEMR_BRIDGE_TOKEN)
+        #[arg(long, value_name = "TOKEN")]
+        token: Option<String>,
+        /// Display name for this agent in the Studio Live panel (or set THEMR_AGENT_NAME)
+        #[arg(long, value_name = "NAME")]
+        agent: Option<String>,
+    },
 }
 
 #[derive(Args)]
@@ -213,17 +266,128 @@ fn run(cli: Cli) -> Result<(), ToolError> {
                 write_stdout(&compare_human(&report))
             }
         }
-        Command::Mcp => {
+        Command::Fuse {
+            sources,
+            name,
+            auto_fit,
+            foundations_from,
+            mappings_from,
+            locks,
+            json,
+        } => {
+            let mut resolved_sources = Vec::with_capacity(sources.len());
+            for raw in &sources {
+                let (reference, weight) = parse_weighted_source(raw)?;
+                let palette = resolve_reference(&reference)?;
+                resolved_sources.push(FusionSource::new(palette, weight));
+            }
+            let mut lock_map = BTreeMap::new();
+            for raw in &locks {
+                let (prim, idx_str) = raw.split_once('=').ok_or_else(|| {
+                    ToolError::new(format!("invalid --lock '{raw}'; expected PRIMITIVE=INDEX"))
+                })?;
+                let idx: usize = idx_str
+                    .parse()
+                    .map_err(|_| ToolError::new(format!("invalid lock index in '{raw}'")))?;
+                lock_map.insert(prim.trim().to_string(), idx);
+            }
+            let report = tools::fuse_palettes_resolved(
+                name,
+                resolved_sources,
+                &lock_map,
+                foundations_from,
+                mappings_from,
+                auto_fit,
+            )?;
+            if json {
+                print_json(&report)
+            } else {
+                write_stdout(&to_json(&report.palette)?)?;
+                eprintln!("{}", fuse_human(&report));
+                Ok(())
+            }
+        }
+        Command::Bridge {
+            port,
+            owner_token,
+            agent_token,
+            file,
+        } => {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .map_err(|error| ToolError::new(format!("cannot start the runtime: {error}")))?;
-            runtime.block_on(mcp::serve_stdio()).map_err(ToolError::new)
+            runtime.block_on(async move {
+                let server =
+                    BridgeServer::bind(port, owner_token, agent_token, file.clone()).await?;
+                let url = server.url();
+                let owner_tok = server.owner_token().to_string();
+                let agent_tok = server.agent_token().to_string();
+                eprintln!("themr bridge listening on {url}");
+                eprintln!("  owner token: {owner_tok}");
+                eprintln!("  agent token: {agent_tok}");
+                if let Some(path) = &file {
+                    eprintln!("  file:        {}", path.display());
+                }
+                eprintln!("  studio:      http://127.0.0.1:5173/#bridge={url}&token={owner_tok}");
+                eprintln!(
+                    "  hosted:      https://themr.atalariq.dev/#bridge={url}&token={owner_tok}"
+                );
+                eprintln!(
+                    "  mcp:         themr mcp --bridge {url} --token {agent_tok} --agent claude"
+                );
+                server.run().await
+            })
+        }
+        Command::Mcp {
+            bridge,
+            token,
+            agent,
+        } => {
+            let bridge_url = bridge.or_else(|| std::env::var("THEMR_BRIDGE_URL").ok());
+            let bridge_token = token.or_else(|| std::env::var("THEMR_BRIDGE_TOKEN").ok());
+            let agent_name = agent
+                .or_else(|| std::env::var("THEMR_AGENT_NAME").ok())
+                .unwrap_or_else(|| "mcp-agent".to_string());
+
+            let client = match (bridge_url, bridge_token) {
+                (Some(url), Some(tok)) => Some(BridgeClient::new(&url, tok, agent_name)?),
+                (Some(_), None) => {
+                    return Err(ToolError::new(
+                        "--bridge requires --token (or THEMR_BRIDGE_TOKEN)",
+                    ));
+                }
+                (None, _) => None,
+            };
+
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| ToolError::new(format!("cannot start the runtime: {error}")))?;
+            runtime
+                .block_on(mcp::serve_stdio(client))
+                .map_err(ToolError::new)
         }
     }
 }
 
-/// A compare argument is a preset name, a native JSON file, or inline JSON.
+/// Split `<preset_or_file>[:weight]` only when the trailing suffix parses as a float.
+fn parse_weighted_source(raw: &str) -> Result<(String, f64), ToolError> {
+    if let Some((head, tail)) = raw.rsplit_once(':')
+        && !head.is_empty()
+        && let Ok(weight) = tail.trim().parse::<f64>()
+    {
+        if !weight.is_finite() || weight < 0.0 {
+            return Err(ToolError::new(format!(
+                "invalid source weight in '{raw}': must be >= 0"
+            )));
+        }
+        return Ok((head.to_string(), weight));
+    }
+    Ok((raw.to_string(), 1.0))
+}
+
+/// A compare/fuse argument is a preset name, a native JSON file, or inline JSON.
 fn resolve_reference(reference: &str) -> Result<Palette, ToolError> {
     if std::path::Path::new(reference).is_file() {
         return read_palette(reference);
@@ -370,6 +534,24 @@ fn fix_human(outcome: &FixOutcome) -> String {
         "fixed {}: {} {unit} {:.3} {detail}; failures {} -> {}{remaining}",
         outcome.check, change.primitive, change.to, outcome.failures_before, outcome.failures_after
     )
+}
+
+fn fuse_human(report: &FuseReport) -> String {
+    let name = report.palette["name"].as_str().unwrap_or("Fused");
+    let mut parts = vec![format!(
+        "fused '{name}'; failures={}",
+        report.failures_after
+    )];
+    if !report.clamped_primitives.is_empty() {
+        parts.push(format!("clamped={}", report.clamped_primitives.join(",")));
+    }
+    if !report.auto_fixed_checks.is_empty() {
+        parts.push(format!("auto-fixed={}", report.auto_fixed_checks.join(",")));
+    }
+    if !report.warnings.is_empty() {
+        parts.push(format!("warnings={}", report.warnings.join(" | ")));
+    }
+    parts.join("; ")
 }
 
 fn compare_human(report: &CompareReport) -> String {

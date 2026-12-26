@@ -1,7 +1,10 @@
 pub mod checks;
+pub mod compare_workspace;
+pub mod fusion_workspace;
 pub mod guide;
 pub mod icon;
 pub mod lessons;
+pub mod live_panel;
 pub mod oklch_map;
 pub mod preview;
 pub mod settings;

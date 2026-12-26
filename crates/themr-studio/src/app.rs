@@ -9,14 +9,18 @@ use wasm_bindgen::JsCast;
 
 use crate::chrome::chrome_vars;
 use crate::components::checks::Checks;
+use crate::components::compare_workspace::CompareWorkspace;
+use crate::components::fusion_workspace::FusionWorkspace;
 use crate::components::guide::{Guide, Welcome};
 use crate::components::icon::Icon;
+use crate::components::live_panel::LivePanel;
 use crate::components::oklch_map::OklchMap;
 use crate::components::preview::Preview;
 use crate::components::settings::Settings;
 use crate::components::token_rail::TokenRail;
 use crate::components::tonal_ramp::TonalRamp;
 use crate::components::type_workspace::TypeWorkspace;
+use crate::live::{LiveClient, take_fragment_bridge};
 use crate::state::{Scene, Studio, Workspace};
 use crate::storage;
 
@@ -60,7 +64,15 @@ pub fn App() -> impl IntoView {
     let initial = storage::restore_current()
         .unwrap_or_else(|| preset(DEFAULT_PRESET).expect("default preset ships"));
     let studio = Studio::new(initial);
+    let live = LiveClient::new();
     let palette = Memo::new(move |_| studio.history.get().present);
+
+    // Optional auto-connect only when opened with explicit `#bridge=...&token=...`.
+    if let Some((bridge_url, token)) = take_fragment_bridge() {
+        live.bridge_url.set(bridge_url);
+        live.token.set(token);
+        live.connect(studio);
+    }
 
     let scene = RwSignal::new(Scene::App);
     let vision = RwSignal::new(PreviewVision::Original);
@@ -89,11 +101,12 @@ pub fn App() -> impl IntoView {
     let notes = RwSignal::new(String::new());
     let import_text = RwSignal::new(String::new());
     let save_name = RwSignal::new(String::new());
-    let saved = RwSignal::new(storage::saved_names());
+    let promote_name = RwSignal::new(String::new());
     let theme_workbench = RwSignal::new(storage::chrome_enabled());
     let welcome_open = RwSignal::new(!storage::onboarded());
     let guide_open = RwSignal::new(false);
     let settings_open = RwSignal::new(false);
+    let live_open = RwSignal::new(false);
     let workspace = RwSignal::new(Workspace::Preview);
     let inspect = RwSignal::new(false);
     // A palette that arrived in the link fragment, held until the owner says
@@ -146,6 +159,20 @@ pub fn App() -> impl IntoView {
         storage::persist_current(&p);
     });
 
+    // Push active palette, WIP names, and compare list to bridge only while connected
+    // and never mid-drag (avoids flooding POST /api/state on slider input).
+    Effect::new(move |_| {
+        let _p = studio.history.get().present;
+        let _drafts = studio.drafts.get();
+        let _compare = studio.compare_names.get();
+        if studio.drag.get().is_some() {
+            return;
+        }
+        if live.connected.get() {
+            live.push_state(studio);
+        }
+    });
+
     #[cfg(target_arch = "wasm32")]
     {
         use leptos::ev;
@@ -168,10 +195,15 @@ pub fn App() -> impl IntoView {
     {
         use leptos::ev;
         // A link pasted into the address bar of an already-open studio fires a
-        // hash change, not a load, so it gets the same offer.
+        // hash change, not a load, so handle both `#bridge=` and `#palette=`.
         let handle = window_event_listener(ev::hashchange, move |_| {
-            if let Some(palette) = crate::share_link::read_fragment() {
-                crate::share_link::clear_fragment();
+            if let Some((bridge_url, token)) = take_fragment_bridge() {
+                live.bridge_url.set(bridge_url);
+                live.token.set(token);
+                live.connect(studio);
+                return;
+            }
+            if let Some(palette) = crate::share_link::take_shared() {
                 shared.set(Some(palette));
             }
         });
@@ -181,12 +213,7 @@ pub fn App() -> impl IntoView {
     let load_preset = move |ev| {
         let name = event_target_value(&ev);
         shared_name.set(None);
-        if let Some(custom) = storage::load(&name) {
-            studio.commit(custom);
-            studio.say(format!("loaded {name}"));
-        } else {
-            studio.load_preset(&name);
-        }
+        studio.load_any(&name);
     };
 
     let do_import = move |_| {
@@ -243,11 +270,33 @@ pub fn App() -> impl IntoView {
             return;
         }
         if storage::save(&name, &studio.palette_untracked()) {
-            saved.set(storage::saved_names());
+            studio.refresh_lists();
             save_name.set(String::new());
             studio.say(format!("saved {name}"));
         } else {
             studio.say("browser storage refused the save; the palette is unsaved");
+        }
+    };
+
+    let promote_active_wip = move |_| {
+        let active = studio.palette_untracked();
+        if !studio.is_wip_name(&active.name) {
+            studio.say("active palette is not a WIP draft");
+            return;
+        }
+        let target = promote_name.get_untracked();
+        let target = if target.trim().is_empty() {
+            active
+                .name
+                .strip_suffix(" (WIP)")
+                .map(|b| format!("{b} Custom"))
+                .unwrap_or_else(|| format!("{} Saved", active.name))
+        } else {
+            target
+        };
+        match studio.promote_wip(&active.name, &target) {
+            Ok(()) => promote_name.set(String::new()),
+            Err(err) => studio.say(err),
         }
     };
 
@@ -278,6 +327,15 @@ pub fn App() -> impl IntoView {
 
     let dismiss_shared = move |_| shared.set(None);
 
+    let return_wip = Memo::new(move |_| {
+        let last = studio.last_wip.get()?;
+        if last == palette.get().name {
+            None
+        } else {
+            Some(last)
+        }
+    });
+
     view! {
         <div class="studio" style=move || chrome_style.get()>
             <header>
@@ -304,6 +362,23 @@ pub fn App() -> impl IntoView {
                     </button>
                 </div>
 
+                {move || return_wip.get().map(|wip_name| {
+                    let target = wip_name.clone();
+                    view! {
+                        <button
+                            type="button"
+                            class="btn wip-return"
+                            title=format!("Return to {wip_name}")
+                            on:click=move |_| {
+                                studio.load_any(&target);
+                            }
+                        >
+                            <Icon name="corner-up-left"/>
+                            {format!("Back to {wip_name}")}
+                        </button>
+                    }
+                })}
+
                 <span class="spacer"></span>
 
                 <select
@@ -312,15 +387,10 @@ pub fn App() -> impl IntoView {
                     prop:value=move || palette.get().name.clone()
                     on:change=load_preset
                 >
-                    <optgroup label="Presets">
-                        {preset_options
-                            .iter()
-                            .map(|name| view! { <option value=*name>{*name}</option> })
-                            .collect_view()}
-                    </optgroup>
-                    <optgroup label="Custom">
+                    <optgroup label="WIP Drafts">
                         {move || {
-                            saved
+                            studio
+                                .drafts
                                 .get()
                                 .into_iter()
                                 .map(|name| {
@@ -330,10 +400,30 @@ pub fn App() -> impl IntoView {
                                 .collect_view()
                         }}
                     </optgroup>
+                    <optgroup label="Saved">
+                        {move || {
+                            studio
+                                .saved
+                                .get()
+                                .into_iter()
+                                .map(|name| {
+                                    let value = name.clone();
+                                    view! { <option value=value>{name}</option> }
+                                })
+                                .collect_view()
+                        }}
+                    </optgroup>
+                    <optgroup label="Built-in Presets">
+                        {preset_options
+                            .iter()
+                            .map(|name| view! { <option value=*name>{*name}</option> })
+                            .collect_view()}
+                    </optgroup>
                     {move || {
                         let name = palette.get().name;
                         let known = preset_options.iter().any(|preset| *preset == name)
-                            || saved.get().contains(&name);
+                            || studio.saved.get().contains(&name)
+                            || studio.drafts.get().contains(&name);
                         if known {
                             return None;
                         }
@@ -355,6 +445,8 @@ pub fn App() -> impl IntoView {
                     (Workspace::Type, "type", "Type", "Typography workspace"),
                     (Workspace::Map, "map", "Map", "OKLCH map of the palette"),
                     (Workspace::Ramp, "ramp", "Ramp", "Tonal ramp for one hue"),
+                    (Workspace::Compare, "columns", "Compare", "Compare 2 to 6 palettes side-by-side"),
+                    (Workspace::Fusion, "blend", "Fusion", "Blend 2 to 6 palettes in OKLCH"),
                 ]
                     .into_iter()
                     .map(|(ws, icon, label, title)| view! {
@@ -372,6 +464,29 @@ pub fn App() -> impl IntoView {
                         </button>
                     })
                     .collect_view()}
+
+                <button
+                    type="button"
+                    class="btn live-btn"
+                    title="Local AI collaboration bridge"
+                    on:click=move |_| live_open.set(true)
+                >
+                    <span class="live-dot" class:on=move || live.connected.get() aria-hidden="true"></span>
+                    <Icon name="radio"/>
+                    {move || {
+                        let agents = live.agent_count();
+                        let pending = live.pending_count();
+                        if live.connected.get() {
+                            if pending > 0 {
+                                format!("Live · {agents} ({pending})")
+                            } else {
+                                format!("Live · {agents}")
+                            }
+                        } else {
+                            "Live".to_string()
+                        }
+                    }}
+                </button>
 
                 <button
                     type="button"
@@ -522,6 +637,12 @@ pub fn App() -> impl IntoView {
                 <Show when=move || workspace.get() == Workspace::Ramp>
                     <TonalRamp studio workspace/>
                 </Show>
+                <Show when=move || workspace.get() == Workspace::Compare>
+                    <CompareWorkspace studio workspace/>
+                </Show>
+                <Show when=move || workspace.get() == Workspace::Fusion>
+                    <FusionWorkspace studio workspace/>
+                </Show>
             </main>
 
             <aside class="right" aria-label="Checks, export and saved palettes">
@@ -658,6 +779,70 @@ pub fn App() -> impl IntoView {
                 </div>
 
                 <div class="card">
+                    <h3>"WIP Drafts"</h3>
+                    <div class="grid2">
+                        <button
+                            type="button"
+                            class="btn tiny"
+                            on:click=move |_| studio.save_as_new_wip(studio.palette_untracked())
+                        >"New WIP copy"</button>
+                        <Show when=move || studio.is_wip_name(&palette.get().name)>
+                            <button
+                                type="button"
+                                class="btn tiny"
+                                on:click=promote_active_wip
+                            >"Promote → Saved"</button>
+                        </Show>
+                    </div>
+                    <Show when=move || studio.is_wip_name(&palette.get().name)>
+                        <div class="save-row">
+                            <input
+                                type="text"
+                                aria-label="Promote WIP as saved name"
+                                placeholder="saved name (optional)…"
+                                prop:value=move || promote_name.get()
+                                on:input=move |ev| promote_name.set(event_target_value(&ev))
+                            />
+                        </div>
+                    </Show>
+                    <div class="saved">
+                        {move || {
+                            let names = studio.drafts.get();
+                            if names.is_empty() {
+                                view! { <p class="sub">"Editing any built-in preset auto-creates a WIP draft here."</p> }.into_any()
+                            } else {
+                                view! {
+                                    <ul>
+                                        {names.into_iter().map(|name| {
+                                            let load_name = name.clone();
+                                            let del_name = name.clone();
+                                            view! {
+                                                <li>
+                                                    <button
+                                                        type="button"
+                                                        class="linkish"
+                                                        on:click=move |_| {
+                                                            studio.load_any(&load_name);
+                                                        }
+                                                    >{name}</button>
+                                                    <button
+                                                        type="button"
+                                                        class="del"
+                                                        title="Delete WIP draft"
+                                                        aria-label=format!("Delete WIP draft {del_name}")
+                                                        on:click=move |_| studio.delete_wip(&del_name)
+                                                    >"×"</button>
+                                                </li>
+                                            }
+                                        }).collect_view()}
+                                    </ul>
+                                }.into_any()
+                            }
+                        }}
+                    </div>
+                </div>
+
+                <div class="card">
                     <h3>"Saved locally"</h3>
                     <div class="save-row">
                         <input
@@ -670,7 +855,7 @@ pub fn App() -> impl IntoView {
                     </div>
                     <div class="saved">
                         {move || {
-                            let names = saved.get();
+                            let names = studio.saved.get();
                             if names.is_empty() {
                                 view! { <p class="sub">"Nothing saved yet. The working palette is restored on reload."</p> }.into_any()
                             } else {
@@ -695,7 +880,7 @@ pub fn App() -> impl IntoView {
                                                         title="delete"
                                                         on:click=move |_| {
                                                             if storage::delete(&del_name) {
-                                                                saved.set(storage::saved_names());
+                                                                studio.refresh_lists();
                                                                 studio.say(format!("deleted {del_name}"));
                                                             } else {
                                                                 studio.say("browser storage refused the delete");
@@ -728,6 +913,7 @@ pub fn App() -> impl IntoView {
                 </div>
             </Show>
 
+            <LivePanel open=live_open studio=studio live=live/>
             <Settings open=settings_open studio=studio theme_workbench=theme_workbench/>
             <Guide open=guide_open studio=studio workspace/>
             <Welcome open=welcome_open guide=guide_open/>

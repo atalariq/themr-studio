@@ -218,3 +218,36 @@ fn an_unknown_preset_is_an_error_not_a_panic() {
     assert!(err.contains("No Such Palette"), "{err}");
     assert!(!err.contains("panicked"), "{err}");
 }
+
+#[test]
+fn fuse_prints_native_json_and_supports_report_flag() {
+    let output = themr(&[
+        "fuse",
+        "--source",
+        "Wana Dark:0.6",
+        "--source",
+        "Nord:0.4",
+        "--name",
+        "Wana Nord",
+        "--auto-fit",
+    ]);
+    assert_success(&output);
+    let value: Value = serde_json::from_str(&stdout_of(&output)).expect("fused native JSON");
+    assert_eq!(value["schema"], "themr.palette/1");
+    assert_eq!(value["name"], "Wana Nord");
+    assert!(stderr_of(&output).contains("Wana Nord"));
+
+    let report_out = themr(&[
+        "fuse",
+        "--source",
+        "Wana Dark:0.5",
+        "--source",
+        "Everforest Dark:0.5",
+        "--auto-fit",
+        "--json",
+    ]);
+    assert_success(&report_out);
+    let report: Value = serde_json::from_str(&stdout_of(&report_out)).expect("fusion report JSON");
+    assert_eq!(report["palette"]["schema"], "themr.palette/1");
+    assert_eq!(report["failuresAfter"], 0);
+}

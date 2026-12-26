@@ -29,7 +29,23 @@ numbers, export to wherever the palette is consumed.
 - **Guide and token inspector.** A first-run welcome, a searchable 38-role
   dictionary, inline role help, MCP/AI instructions, and a hover inspector on
   the previews.
-- **Custom presets.** Saved palettes join the preset select and survive a switch.
+- **Multi-WIP drafts.** Editing any built-in preset automatically saves a
+  `<Preset> (WIP)` draft without touching the built-in; switch freely to
+  inspect other presets, jump right back with the `"Back to <last WIP>"`
+  header button, or promote a WIP draft into Saved palettes.
+- **Multi-theme Compare workspace.** Compare 2 to 6 palettes side-by-side
+  (mini live previews, audit scoreboard, and 17-primitive OKLCH/Hex/ΔE matrix)
+  and pull individual colours or whole layers (`Neutrals` / `Text` / `Accents`)
+  into your active WIP in a single undo step.
+- **OKLCH Fusion workspace.** Deterministically blend 2 to 6 palettes in OKLCH
+  with global or per-layer weights, primitive source locks, chroma-weighted
+  circular hue averaging, automatic sRGB gamut clamping, and optional contrast
+  auto-fit.
+- **Optional local AI multiplayer.** Run `themr bridge` locally and connect
+  Studio's `Live` panel (completely offline until connected) so local MCP
+  agents can inspect state, post primitive notes, suggest compare lists, and
+  submit proposal-first palette diffs (`Allow Direct Co-Edit` is OFF by default).
+- **Custom presets.** Saved palettes and WIP drafts join the preset select and survive a switch.
 - **29 curated presets** with pinned upstream provenance in
   [LICENSES.md](LICENSES.md).
 - **No backend.** Static build, localStorage persistence, no network calls.
@@ -77,21 +93,31 @@ themr fix --check text/bg --preset "Wana Dark"
 themr export --target base24 --preset "Wana Dark"
 themr import --format base16 scheme.base16.yaml
 themr compare "Wana Dark" Nord
+themr fuse --source "Wana Dark:0.6" --source "Nord:0.4" --name "Wana Nord" --auto-fit
+themr bridge --port 4321 --file palette.json
 ```
 
 A palette is a preset name or a native JSON document. `audit`, `fix` and
 `export` take `--preset <name>` or `--native <file|->`; `show` takes the name
-positionally or `--native`; `compare` takes two names or files positionally.
-`--json` exists on `list`, `show`, `audit` and `compare`; `fix` prints the
-corrected native palette. stdout carries only the payload, and the change
-description from `fix` goes to stderr.
+positionally or `--native`; `compare` takes two names or files positionally;
+`fuse` takes 2..=6 `--source <ref>[:weight]` flags plus optional `--lock <prim=idx>`,
+`--auto-fit`, and `--json`. `bridge` starts a localhost-only (`127.0.0.1`) HTTP +
+SSE collaboration server with separate `owner_token` (for Studio via `#bridge=...&token=<owner_token>`)
+and `agent_token` (for `themr mcp --bridge ... --token <agent_token>`), plus optional
+symlink-safe atomic `--file` sync.
+`--json` exists on `list`, `show`, `audit`, `compare` and `fuse`; `fix` prints the
+corrected native palette. stdout carries only the payload, and progress/change
+descriptions go to stderr.
 Export target ids: `base16`, `base24`, `base24-json`, `design`, `prompt`,
 `native`.
 
-`themr mcp` serves the same functions on stdio as seven tools: `list_presets`,
-`get_palette`, `audit_palette`, `fix_palette`, `export_palette`,
-`import_palette`, `compare_palette`. They accept a preset name or inline native
-JSON and never write files. stdout is the protocol; diagnostics go to stderr.
+`themr mcp` serves 12 tools on stdio: 8 always-available offline tools
+(`list_presets`, `get_palette`, `audit_palette`, `fix_palette`,
+`export_palette`, `import_palette`, `compare_palette`, `fuse_palettes`) plus 4
+live-multiplayer tools (`get_live_state`, `propose_palette`, `add_live_note`,
+`set_live_compare`) activated by passing `--bridge <url> --token <agent_token> --agent <name>`
+(or `THEMR_BRIDGE_URL`, `THEMR_BRIDGE_TOKEN`, `THEMR_AGENT_NAME`). Offline tools
+never write files. stdout is the protocol; diagnostics go to stderr.
 
 Claude Desktop config:
 

@@ -5,8 +5,10 @@
 
 pub mod checks;
 pub mod color;
+pub mod compare;
 pub mod export;
 pub mod foundations;
+pub mod fusion;
 pub mod history;
 pub mod import;
 pub mod map;
@@ -25,8 +27,12 @@ pub use color::{
     hex_to_rgb, in_gamut, max_chroma, oklch_to_hex, oklch_to_linear, oklch_to_rgb, parse_hex,
     parse_hex_keeping_hue, parse_oklch, rgb_to_oklch, wcag_grade,
 };
+pub use compare::{
+    CompareCell, CompareError, CompareMatrix, ComparePaletteSummary, CompareRow, compare_palettes,
+};
 pub use export::{TARGETS, Target, filename_for, render_target, target, targets};
 pub use foundations::{Foundations, Motion, Spacing, Typography};
+pub use fusion::{FusionError, FusionOutcome, FusionSource, FusionSpec, fuse};
 pub use history::{HISTORY_LIMIT, History, can_redo, can_undo, commit, create_history, redo, undo};
 pub use import::{
     ImportError, SlotMap, Slots, import_scheme, palette_from_slots, palette_from_slots_with_map,

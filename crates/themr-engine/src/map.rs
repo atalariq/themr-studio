@@ -1,11 +1,14 @@
 //! Geometry for the OKLCH map: where each primitive sits, how far the gamut
 //! reaches at a hue, and how far a palette is from a reference.
 
+use serde::{Deserialize, Serialize};
+
 use crate::color::{Oklch, delta_e, max_chroma, oklch_to_hex};
 use crate::model::{HueKey, NeutralKey, Palette, PrimitiveKey, TextKey};
 
 /// Which band of the palette a point belongs to; the map styles them apart.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Group {
     Neutral,
     Text,

@@ -44,7 +44,7 @@ impl Mode {
 
 macro_rules! key_enum {
     ($name:ident, $($variant:ident => $text:literal),+ $(,)?) => {
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
         #[serde(rename_all = "camelCase")]
         pub enum $name { $($variant),+ }
 
@@ -432,7 +432,7 @@ impl Syntax {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PrimitiveKey {
     Neutral(NeutralKey),
     Text(TextKey),
@@ -446,6 +446,29 @@ impl PrimitiveKey {
             PrimitiveKey::Text(k) => k.as_str(),
             PrimitiveKey::Hue(k) => k.as_str(),
         }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        let trimmed = name.trim();
+        if let Some(k) = NeutralKey::ALL
+            .iter()
+            .find(|k| k.as_str().eq_ignore_ascii_case(trimmed))
+        {
+            return Some(PrimitiveKey::Neutral(*k));
+        }
+        if let Some(k) = TextKey::ALL
+            .iter()
+            .find(|k| k.as_str().eq_ignore_ascii_case(trimmed))
+        {
+            return Some(PrimitiveKey::Text(*k));
+        }
+        if let Some(k) = HueKey::ALL
+            .iter()
+            .find(|k| k.as_str().eq_ignore_ascii_case(trimmed))
+        {
+            return Some(PrimitiveKey::Hue(*k));
+        }
+        None
     }
 }
 

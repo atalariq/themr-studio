@@ -67,7 +67,7 @@ pub fn Checks(studio: Studio) -> impl IntoView {
     let apply = move |fix: Fix| {
         let mut p = studio.palette_untracked();
         apply_fix(&mut p, fix);
-        studio.commit(p);
+        studio.commit_edit(p);
         studio.say("fix applied");
     };
 

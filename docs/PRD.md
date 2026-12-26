@@ -1,11 +1,12 @@
-# themr studio — PRD (v0.5)
+# themr studio — PRD (v0.7)
 
-Status: v0.5 shipped · Owner: atalariq · Repo: `~/Repos/themr-studio` (MIT)
+Status: v0.7 · Owner: atalariq · Repo: `~/Repos/themr-studio` (MIT)
 
 A workbench for portable colour systems: edit in OKLCH, verify with real numbers,
-export a palette other tools can read — a base16/base24 scheme, a design brief, an
-AI agent's work order, the native file — and hand it off through a local MCP
-server.
+compare and fuse palettes, collaborate with local AI agents over a localhost
+bridge, export a palette other tools can read — a base16/base24 scheme, a design
+brief, an AI agent's work order, the native file — and hand it off through a
+local MCP server.
 
 ![current state](studio.png)
 
@@ -70,9 +71,12 @@ palette staying the source of truth across all of it.
 | Preview | **8 scenes**: app, editor (generic, treesitter roles), terminal ANSI 16, components, landing, dashboard, mobile, docs with an ad slot. The Type workspace is separate |
 | Export | **6 targets**: base16 YAML, base24 YAML/JSON, DESIGN.md, PROMPT.md, **native palette JSON v1**. CSS, shadcn and terminal configs were removed by the owner; see §8.17 |
 | Import | base16/base24 YAML (quoted or bare hex, optional slot map) **and** native JSON v1 |
-| Persistence | named palettes in localStorage, delete/load, working palette restored on reload |
+| Persistence | named palettes in localStorage, multi-WIP drafts (`themr.studio.drafts.v1`) with auto-forking when editing a built-in preset, quick-return `"Back to <last WIP>"` header button, promote/copy/delete WIP controls, persisted Compare list (`themr.studio.compare.v1`), working palette restored on reload |
+| Compare workspace | Header workspace: compare 2 to 6 palettes side-by-side (Column 1 = active palette; Columns 2–6 from WIP Drafts, Saved, or Built-in Presets) with mini live preview cards, audit scoreboard, 17-primitive OKLCH/Hex/ΔE matrix, one-click `"Pick → WIP"` and layer transfer (`Neutrals` / `Text` / `Accents → WIP`), and `"Fuse these →"` hand-off. Maths in `themr_engine::compare` |
+| Fusion workspace | Header workspace: deterministic 2 to 6 source OKLCH palette fusion with global and per-layer (`Neutrals`, `Text`, `Accents`) weight mixers, per-primitive source locks, chroma-weighted circular hue mean with achromatic guard, automatic sRGB gamut clamping, optional contrast auto-fit, and apply-to-WIP or save-as-new-WIP actions. Maths in `themr_engine::fusion` |
+| Local AI multiplayer | Optional localhost-only HTTP/1.1 + SSE bridge (`themr bridge`) + Studio `Live` dialog (completely offline when disconnected; zero network calls until user connects or opens `#bridge=...&token=<owner_token>`). Separate `owner_token` (Studio) and `agent_token` (`themr mcp`; `403` on owner-only endpoints), proposal-first by default (`Allow Direct Co-Edit` OFF), with agent presence badges, before/after swatch & audit-delta proposal cards, primitive-scoped token notes, and symlink-safe atomic `--file` writes |
 | Native format | schema `themr.palette/1`, lossless mappings, slot map/passthrough, unknown keys preserved, byte-identical round-trip across all presets and targets |
-| CLI/MCP | `themr` binary: `list`, `show`, `audit`, `fix`, `export`, `import`, `compare`, and a stdio MCP server with seven read/compute tools; 30 tests |
+| CLI/MCP | `themr` binary: `list`, `show`, `audit`, `fix`, `export`, `import`, `compare`, `fuse`, `bridge`, and a stdio MCP server with 12 tools (8 offline + 4 live bridge tools) |
 | Guide | In-app guide, first-run welcome, searchable 38-role dictionary, inline role help, MCP/AI instructions |
 | Lessons | A Guide section that summarises the nine chapters of `docs/guide/`, with one exercise checkbox each (stored in localStorage), a button that opens the Map, Ramp or Type workspace, and a link to the full chapter. A missing chapter file fails the build |
 | Custom presets | Saved palettes join the preset select and survive switching; type and foundations are palette data |
@@ -82,8 +86,8 @@ palette staying the source of truth across all of it.
 | Accessibility | Every interactive element has an accessible name (0 unnamed of 188 in a runtime scan), the page has one `h1` and named landmark regions, and dialogs are native modals: focus moves in, Tab stays inside, Esc closes, and focus returns to the trigger. axe-core reports no violation outside the colour-contrast rule, which is the user's palette showing through and is reported by the checks panel instead. The focus ring measures 6.52:1 against the background and 7.25:1 against the panel. Every transition sits behind `prefers-reduced-motion: no-preference`: 0.15s normally, none under reduce. |
 | Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) |
 
-Measured release build: **337.7 KiB gzip** total (wasm 320.7 KiB, JS 7.0 KiB,
-CSS 9.3 KiB, HTML 0.7 KiB).
+Measured release build (v0.7): **532.3 KiB gzip** total (wasm 510.9 KiB, JS
+8.3 KiB, CSS 11.7 KiB, HTML 1.1 KiB, SVG 0.2 KiB).
 
 ### 4.2 Remaining — P1
 
@@ -119,19 +123,23 @@ crates/themr-engine/src/
   model.rs        primitives, semantic, 16 syntax roles
   history.rs      generic snapshot undo/redo
   checks.rs       audit + numeric fixes
+  compare.rs      N-way (2..=6) OKLCH + audit comparison matrix
+  fusion.rs       deterministic N-way (2..=6) OKLCH palette fusion
   import.rs       base16/base24 parser, mapping, slot map
   native.rs       themr.palette/1 JSON, slot map + passthrough
   presets.rs      curated catalogue; presets_data.rs = pinned hex
   export/         base16, targets, docs
 crates/themr-studio/src/
-  state.rs        Studio: the only mutation surface
-  storage.rs      localStorage
-  components/     TokenEditor, Preview, Checks
+  state.rs        Studio: the only mutation surface (history + WIP drafts)
+  storage.rs      localStorage (saved, WIP drafts, last WIP, compare list)
+  live.rs         optional localhost SSE/HTTP bridge client (offline by default)
+  components/     TokenEditor, Preview, Checks, CompareWorkspace, FusionWorkspace, LivePanel
   app.rs          composition
 crates/themr-cli/src/
   main.rs         clap subcommands; stdout carries only the payload
   tools.rs        pure tool logic shared by CLI and MCP
-  mcp.rs          rmcp stdio server, seven tools
+  bridge.rs       localhost-only HTTP/1.1 + SSE collaboration server & client
+  mcp.rs          rmcp stdio server, 12 tools (8 offline + 4 live)
 ```
 
 Data flow: `History<Palette>` → derived audit/preview/exports. Every mutation

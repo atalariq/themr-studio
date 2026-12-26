@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/themr-engine", "crates/themr-studio", "crates/themr-cli"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/atalariq/themr-studio"
@@ -22,7 +22,7 @@ rmcp = { version = "3.13", default-features = false, features = [
     "schemars",
     "transport-io",
 ] }
-tokio = { version = "1", features = ["rt"] }
+tokio = { version = "1", features = ["rt", "net", "io-util", "sync", "time", "macros"] }
 
 [profile.release]
 opt-level = "z"
