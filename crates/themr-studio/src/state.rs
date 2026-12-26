@@ -110,7 +110,7 @@ impl Studio {
             }
         };
         let mut initial_fusion = vec!["__active__".to_string()];
-        initial_fusion.extend(initial_compare.iter().cloned().take(5));
+        initial_fusion.extend(initial_compare.iter().take(5).cloned());
 
         Self {
             history: RwSignal::new(create_history(initial)),

@@ -396,20 +396,24 @@ fn decode_uri_component(raw: &str) -> String {
 }
 
 #[cfg(target_arch = "wasm32")]
+struct ActiveSse {
+    source: web_sys::EventSource,
+    _on_snapshot: wasm_bindgen::closure::Closure<dyn FnMut(web_sys::MessageEvent)>,
+    _on_message: wasm_bindgen::closure::Closure<dyn FnMut(web_sys::MessageEvent)>,
+    _on_error: wasm_bindgen::closure::Closure<dyn FnMut(web_sys::Event)>,
+}
+
+#[cfg(target_arch = "wasm32")]
 std::thread_local! {
-    static ACTIVE_SSE: std::cell::RefCell<Option<(
-        web_sys::EventSource,
-        wasm_bindgen::closure::Closure<dyn FnMut(web_sys::MessageEvent)>,
-        wasm_bindgen::closure::Closure<dyn FnMut(web_sys::MessageEvent)>,
-        wasm_bindgen::closure::Closure<dyn FnMut(web_sys::Event)>,
-    )>> = const { std::cell::RefCell::new(None) };
+    static ACTIVE_SSE: std::cell::RefCell<Option<ActiveSse>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 #[cfg(target_arch = "wasm32")]
 fn close_active_event_source() {
     ACTIVE_SSE.with(|slot| {
-        if let Some((es, _, _, _)) = slot.borrow_mut().take() {
-            es.close();
+        if let Some(active) = slot.borrow_mut().take() {
+            active.source.close();
         }
     });
 }
@@ -516,7 +520,12 @@ fn open_event_source(url: String, token: String, live: LiveClient, studio: Studi
     es.set_onerror(Some(on_error.as_ref().unchecked_ref()));
 
     ACTIVE_SSE.with(|slot| {
-        *slot.borrow_mut() = Some((es, on_snapshot, on_message, on_error));
+        *slot.borrow_mut() = Some(ActiveSse {
+            source: es,
+            _on_snapshot: on_snapshot,
+            _on_message: on_message,
+            _on_error: on_error,
+        });
     });
 }
 

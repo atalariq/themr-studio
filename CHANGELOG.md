@@ -3,6 +3,24 @@
 All notable changes to themr studio. Format: Keep a Changelog; versions follow
 Semantic Versioning.
 
+## [0.7.0] - 2026-12-26
+
+### Added
+
+- Multi-WIP drafts: persistent work-in-progress drafts survive reloads and
+  preset switches, with draft listing, resume, save, and pruning.
+- Multi-theme Compare (2..=6 themes): compare the active palette side by side
+  against up to five presets, saved palettes, or WIP drafts.
+- Per-layer OKLCH Fusion: blend 2..=6 source palettes per semantic layer in
+  OKLCH color space with live preview and undo support.
+- Local AI Multiplayer bridge (`themr bridge`): SSE-backed local room with 12
+  MCP tools for live presence, proposals, direct co-edits, primitive notes,
+  and shared compare lists.
+
+### Changed
+
+- Synced the built-in Wana presets with Wana Dune Dark and Sietch Light.
+
 ## [0.6.0] - unreleased
 
 ### Added
