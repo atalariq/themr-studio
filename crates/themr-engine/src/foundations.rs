@@ -21,14 +21,15 @@ impl Foundations {
         self == &Self::default()
     }
 
-    /// Wana's ratified foundations: two typefaces, a 1.25 scale and the
-    /// 4/8/12/16/24/40/64 spacing ramp from `tokens/base.css`.
+    /// Wana's ratified foundations: Inter + Fira Code, a 1.25 scale and the
+    /// 4/8/12/16/24/40/64 spacing ramp.
     pub fn wana() -> Self {
         Self {
             typography: Typography {
-                sans: "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"
+                sans: "Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
                     .into(),
-                mono: "ui-monospace, \"SFMono-Regular\", Menlo, Consolas, monospace".into(),
+                mono: "Fira Code, ui-monospace, \"SFMono-Regular\", Menlo, Consolas, monospace"
+                    .into(),
                 base_size: 16.0,
                 scale: 1.25,
                 leading_tight: 1.25,
@@ -279,9 +280,7 @@ mod tests {
     #[test]
     fn default_is_default() {
         assert!(Foundations::default().is_default());
-        // Wana's ratified foundations are the baseline: a palette without a
-        // `foundations` object reads these values.
-        assert_eq!(Foundations::wana(), Foundations::default());
+        assert!(!Foundations::wana().is_default());
         let mut custom = Foundations::default();
         custom.typography.base_size = 18.0;
         assert!(!custom.is_default());
@@ -290,7 +289,9 @@ mod tests {
     #[test]
     fn wana_uses_the_ratified_scale() {
         let f = Foundations::wana();
+        assert!(f.typography.sans.starts_with("Inter, "));
         assert!(f.typography.sans.contains("ui-sans-serif"));
+        assert!(f.typography.mono.starts_with("Fira Code, "));
         assert_eq!(f.typography.step_px(0), 16.0);
         assert_eq!(f.typography.step_px(1), 20.0);
         assert_eq!(f.spacing.steps[3], 16.0);
@@ -317,7 +318,8 @@ mod tests {
     #[test]
     fn css_vars_are_deterministic() {
         let css = Foundations::wana().css_vars();
-        assert!(css.contains("--font-sans: ui-sans-serif"));
+        assert!(css.contains("--font-sans: Inter, ui-sans-serif"));
+        assert!(css.contains("--font-mono: Fira Code, ui-monospace"));
         assert!(css.contains("--step-0: 16px;"));
         assert!(css.contains("--space-m: 16px;"));
         assert!(css.contains("--duration-fast: 150ms;"));

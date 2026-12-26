@@ -393,7 +393,9 @@ mod tests {
 
     #[test]
     fn fusion_is_deterministic_and_clears_slot_map() {
-        let a = preset("Wana Dark").unwrap();
+        let mut a = preset("Wana Dark").unwrap();
+        a.slot_map.insert("bg".into(), "base00".into());
+        a.passthrough.insert("base11".into(), "161616".into());
         let b = preset("Nord").unwrap();
         assert!(!a.slot_map.is_empty());
         let spec = FusionSpec {

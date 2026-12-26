@@ -11,7 +11,9 @@ fn wana() -> themr_engine::Palette {
 fn wana_ships_the_ratified_foundations() {
     let p = wana();
     let t = &p.foundations.typography;
+    assert!(t.sans.starts_with("Inter, "));
     assert!(t.sans.contains("ui-sans-serif"));
+    assert!(t.mono.starts_with("Fira Code, "));
     assert_eq!(t.step_px(0), 16.0);
     assert_eq!(t.step_px(1), 20.0);
     assert_eq!(p.foundations.spacing.steps[3], 16.0);

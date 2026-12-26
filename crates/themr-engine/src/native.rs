@@ -106,7 +106,10 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_the_slot_map_and_passthrough() {
-        let p = preset("Wana Dark").unwrap();
+        let mut p = preset("Wana Dark").unwrap();
+        p.slot_map.insert("bg".into(), "base00".into());
+        p.slot_map.insert("surface".into(), "base01".into());
+        p.passthrough.insert("base11".into(), "161616".into());
         assert!(!p.slot_map.is_empty() && !p.passthrough.is_empty());
         let back = from_native_json(&to_native_json(&p)).unwrap();
         assert_eq!(back.slot_map, p.slot_map);

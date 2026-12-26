@@ -100,11 +100,10 @@ fn audit_json_carries_check_rows_with_numbers() {
 fn export_base24_starts_with_the_system_header() {
     let output = themr(&["export", "--target", "base24", "--preset", "Wana Dark"]);
     assert_success(&output);
-    assert!(
-        stdout_of(&output).starts_with("system: \"base24\""),
-        "{}",
-        stdout_of(&output)
-    );
+    let yaml = stdout_of(&output);
+    assert!(yaml.starts_with("system: \"base24\""), "{yaml}");
+    assert!(yaml.contains("base00: \"232c2f\"\n"), "{yaml}");
+    assert!(yaml.contains("base05: \"e5d4b5\"\n"), "{yaml}");
 }
 
 #[test]
@@ -112,10 +111,10 @@ fn import_base24_round_trips_a_small_scheme() {
     let scheme = concat!(
         "system: \"base24\"\n",
         "name: \"Small\"\n",
-        "base00: \"282828\"\n",
+        "base00: \"232c2f\"\n",
         "base02: \"3c3836\"\n",
         "base03: \"928374\"\n",
-        "base05: \"ebdbb2\"\n",
+        "base05: \"e5d4b5\"\n",
         "base08: \"fb4934\"\n",
         "base0B: \"b8bb26\"\n",
         "base0D: \"83a598\"\n",
@@ -135,10 +134,10 @@ fn import_base24_round_trips_a_small_scheme() {
     assert_success(&exported);
     let back = stdout_of(&exported);
     for (slot, hex) in [
-        ("base00", "282828"),
+        ("base00", "232c2f"),
         ("base02", "3c3836"),
         ("base03", "928374"),
-        ("base05", "ebdbb2"),
+        ("base05", "e5d4b5"),
         ("base08", "fb4934"),
         ("base0B", "b8bb26"),
         ("base0D", "83a598"),
