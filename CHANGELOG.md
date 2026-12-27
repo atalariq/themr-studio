@@ -5,6 +5,8 @@ Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
 ### Changed
 
 - **base16 and base24 files use the tinted-theming 0.11 layout:** the colours sit
@@ -52,6 +54,8 @@ Semantic Versioning.
 - A contrast check that no lightness can satisfy says so instead of offering a
   fix that fails.
 - Font names from a palette cannot add CSS of their own to the previews.
+- A download keeps its data for 40 seconds, because Safari can start reading it
+  after the click has returned.
 - The Live panel reports the real connection state, reconnects, and shows which
   values a proposal changes.
 

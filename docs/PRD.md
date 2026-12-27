@@ -1,6 +1,6 @@
-# themr studio — PRD (v0.7)
+# themr studio — PRD (v0.8)
 
-Status: v0.7 · Owner: atalariq · Repo: `~/Repos/themr-studio` (MIT)
+Status: v0.8 · Owner: atalariq · Repo: `~/Repos/themr-studio` (MIT)
 
 A workbench for portable colour systems: edit in OKLCH, verify with real numbers,
 compare and fuse palettes, collaborate with local AI agents over a localhost
@@ -88,8 +88,8 @@ palette staying the source of truth across all of it.
 | Accessibility | Every interactive element has an accessible name (0 unnamed of 188 in a runtime scan), the page has one `h1` and named landmark regions, and dialogs are native modals: focus moves in, Tab stays inside, Esc closes, and focus returns to the trigger. axe-core reports no violation outside the colour-contrast rule, which is the user's palette showing through and is reported by the checks panel instead. The focus ring measures 6.52:1 against the background and 7.25:1 against the panel. Every transition sits behind `prefers-reduced-motion: no-preference`: 0.15s normally, none under reduce. |
 | Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI with actions pinned by commit and the browser smoke, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) with a content security policy in `_headers` |
 
-Measured release build (with backup and restore): **567.3 KiB gzip** total (wasm
-545.7 KiB, JS 8.5 KiB, CSS 11.8 KiB, HTML 1.1 KiB, SVG 0.2 KiB). v0.7.0 itself
+Measured release build (with backup and restore): **567.6 KiB gzip** total (wasm
+546.1 KiB, JS 8.5 KiB, CSS 11.8 KiB, HTML 1.1 KiB, SVG 0.2 KiB). v0.7.0 itself
 measured 529.4 KiB with the same toolchain, without the SVG.
 
 ### 4.2 Remaining — P1
