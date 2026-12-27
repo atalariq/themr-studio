@@ -101,7 +101,18 @@ a heading order that skipped a level in the editor gutter.
   the share check reads the fragment from the address bar instead.
 - That an exported file loads in the tool it targets. Only that the text is what
   this repo intends.
+- Anything about another browser engine.
 - Anything about the live deploy. This serves `dist/` on localhost.
+
+Checked by hand for v0.8.0, on Linux:
+
+- tinty 0.35.0 applied the base16 and base24 export of all 29 presets, and the
+  tinted-shell and Alacritty themes it built held the exported colours.
+- Firefox 162 and WebKitGTK 2.54.3, with the headers from `_headers`: copy, share
+  link, download, backup and restore. Every check above also passed in Firefox,
+  except the axe and reduced-motion ones, which its driver cannot run; axe-core
+  loaded into the page found nothing in the eight scenes.
+- Not checked: Safari itself, a real phone, a screen reader.
 
 ## When a check fails
 

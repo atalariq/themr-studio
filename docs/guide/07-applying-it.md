@@ -28,6 +28,20 @@ Exports are deterministic, so a changed file in `git diff` always means a change
 palette. The dotfiles consume the generated files; no colour is typed by hand
 there.
 
+With [tinty](https://github.com/tinted-theming/tinty), put the file in its
+`custom-schemes` folder, under the scheme system, and name it after the `name:`
+inside it: lower case, spaces as dashes, nothing else before `.yaml`. A palette
+named "Wana Dusk":
+
+```sh
+schemes="$(tinty config --data-dir-path)/custom-schemes/base24"
+mkdir -p "$schemes" && cp wana-dusk-dark.base24.yaml "$schemes/wana-dusk.yaml"
+tinty apply base24-wana-dusk
+```
+
+Under the downloaded name, tinty finds the scheme but no theme for it. A name
+that tinty already ships, such as "Nord", is refused; rename the palette first.
+
 ## Logo
 
 Recolour the logo from the final tokens, with a script if you have more than one
