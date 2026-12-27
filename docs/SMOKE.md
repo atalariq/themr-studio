@@ -16,7 +16,7 @@ hand, and each one had to reconstruct its own evidence.
 ## Prerequisites
 
 `trunk`, `agent-browser` with a Chromium install, `python3`. The script serves
-`crates/themr-studio/dist` with `python3 -m http.server`, so nothing else runs.
+`crates/themr-studio/dist` (or `DIST`) with `python3 -m http.server`, so nothing else runs.
 
 ## Run
 
@@ -24,6 +24,7 @@ hand, and each one had to reconstruct its own evidence.
 scripts/smoke.sh                 # build, serve, check
 SKIP_BUILD=1 scripts/smoke.sh    # reuse the last dist/
 PORT=9000 scripts/smoke.sh       # when 8899 is taken
+SKIP_BUILD=1 DIST=/path/to/dist scripts/smoke.sh   # check a build made elsewhere
 ```
 
 It clears local storage first, so the run starts from the default preset with no
@@ -45,6 +46,15 @@ saved palettes, and it closes its browser session and server on exit.
 | ramp has every tone | All 15 tones render |
 | ramp assign is one undo | Assigning a tone moves the primitive, and one Undo restores it |
 | axe Ramp | axe-core finds nothing outside the colour-contrast rule in the ramp |
+| compare opens / closes | The Compare header button toggles the workspace |
+| compare has every row | All 17 primitives appear in the comparison |
+| pick is one undo | Picking a colour forks a draft, keeps focus on the button, and one Undo returns to the preset |
+| axe Compare | axe-core finds nothing outside the colour-contrast rule in Compare |
+| fusion opens / closes | The Fusion header button toggles the workspace |
+| fusion applies once | A second Apply gives the same colours instead of blending the result into itself |
+| axe Fusion | axe-core finds nothing outside the colour-contrast rule in Fusion |
+| edit forks a draft | Editing a preset stores a `<name> (WIP)` draft |
+| delete can be undone | Undo in the message restores a deleted draft |
 | guide lists lessons | The Guide's Lessons section shows all nine chapters |
 | lesson tick is stored | Ticking an exercise persists in localStorage |
 | lesson opens its tool | A lesson's tool button closes the Guide and opens that workspace |
