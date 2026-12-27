@@ -17,7 +17,7 @@ what the studio stores and what CSS now supports as `oklch(L C h)`.
 | | Meaning | Range | Think of it as |
 |---|---|---|---|
 | **L** | perceived lightness | 0 (black) to 1 (white) | how heavy the colour feels |
-| **C** | chroma: distance from grey | 0 to about 0.37 in sRGB | how loud the colour is |
+| **C** | chroma: distance from grey | 0 to about 0.32 in sRGB | how loud the colour is |
 | **h** | hue angle | 0 to 360° | which colour it is |
 
 Rough hue map in OKLCH: red ≈ 25, orange ≈ 50, yellow ≈ 90, green ≈ 140, teal ≈
@@ -62,7 +62,7 @@ rule you pass.
 ## Distance: ΔE
 
 ΔE (here, Euclidean distance in Oklab) says how different two colours *look*.
-Two neutral steps closer than about 0.02 read as the same colour. The Checks
+Two neutral steps closer than about 0.012 read as the same colour. The Checks
 panel's neutral ladder reports ΔE between adjacent neutrals for this reason:
 `surface` and `overlay` have to be visibly different, or the overlay is useless.
 

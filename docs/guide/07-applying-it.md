@@ -7,32 +7,32 @@ destination's own tooling turns them into configs.
 
 | Export | Holds | Goes to |
 |---|---|---|
-| native JSON | everything, lossless | your own archive; re-import later |
-| base24 YAML | 24 colour slots (+ Wana's slot map) | `wana/schemes/` → `gen.py` → terminal, editor, yazi … |
+| native JSON | everything, lossless | your theme repo, as the source every other file is made from |
+| base24 YAML | 24 colour slots | any base24 template: terminal, editor, file manager … |
 | base16 YAML | 16 slots | any base16 template |
 | DESIGN.md | palette, roles, type, spacing, motion, as prose and tables | the portfolio and blog repos, for humans and agents |
 | PROMPT.md | the same system as an agent's work order | coding agents building pages |
 
 ## Dotfiles
 
+Keep the native file as the source, and generate the rest from it:
+
 ```sh
-# 1. In the studio: Export → base24 → download.
-# 2. Copy into the wana repo and regenerate every target.
-cp ~/Downloads/wana-dark.base24.yaml ~/path/to/wana/schemes/wana-dark.yaml
-cd ~/path/to/wana && uv run --with pyyaml python3 tools/gen.py && \
-  uv run --with pyyaml python3 tools/gen.py --check
+# 1. In the studio: Export → native → download into your theme repo.
+# 2. Check it, then write the interchange files. `audit` exits 1 on a failure.
+themr audit --native wana-dark.json &&
+themr export --native wana-dark.json --target base24 > wana-dark.base24.yaml
 ```
 
-The Wana slot map makes the round trip byte-exact: export, import, export gives
-the same file. The dotfiles repo consumes the generated themes; no colour is
-typed by hand there.
+Exports are deterministic, so a changed file in `git diff` always means a changed
+palette. The dotfiles consume the generated files; no colour is typed by hand
+there.
 
 ## Logo
 
-The logo candidates in `fn/logo` are recoloured from the final tokens by
-`logo/recolor.py`. After the palette is final, re-run it, then do the 16px pass
-in Inkscape. At favicon size only L contrast survives, so check the mark against
-both `bg` values.
+Recolour the logo from the final tokens, with a script if you have more than one
+file, then check it at 16px. At favicon size only L contrast survives, so check
+the mark against both `bg` values.
 
 ## Portfolio and blog
 

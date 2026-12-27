@@ -3,6 +3,53 @@
 All notable changes to themr studio. Format: Keep a Changelog; versions follow
 Semantic Versioning.
 
+## [Unreleased]
+
+### Changed
+
+- **base16 and base24 files use the tinted-theming 0.11 layout:** the colours sit
+  under `palette:` and the header names the upstream author. The colours are the
+  same. A tool that reads `base00` from the top level of the file needs the new
+  path. Import still reads both layouts.
+- **`themr audit` exits 1 when a check fails,** so a script can gate on it.
+- Contrast is measured on the exported 8-bit colour, so ratios can move by a few
+  hundredths and match what other tools report. DESIGN.md and PROMPT.md say so.
+- Gruvbox, Everforest, Catppuccin Mocha, Dracula and Flexoki take every tone from
+  the upstream project's own palette. `LICENSES.md` names each file.
+- Editing any palette that is not a draft now forks one: built-in, saved or
+  shared. A saved palette changes only when you save over it.
+- The studio is served with a content security policy, and a missing file is a
+  404 instead of the page.
+
+### Added
+
+- `themr fix --all`, `themr compare` for 2 to 6 palettes, and `themr bridge
+  --origin` for a self-hosted Studio.
+- `themr bridge --file` copies the original to `<file>.bak` before the first
+  write, and merges an agent's proposal with newer edits value by value.
+- "Fix all" in Checks, applied as one undo step.
+- Undo after deleting a draft or a saved palette, and Ctrl+Y for redo.
+- Import from a file, with the reason shown when a file cannot be read.
+- A skip link, larger touch targets, and focus that stays where it was after a
+  fix, a pick or a layer transfer.
+
+### Fixed
+
+- Undo and redo keep the stored draft in step, and switching palettes no longer
+  loses an edit made just before.
+- A damaged list in local storage is copied aside and reported instead of being
+  overwritten.
+- Applying a fusion twice gives the same palette instead of blending the result
+  into itself.
+- Editing `bg` across the light/dark line updates the palette's mode.
+- An imported scheme keeps its own colours in the slots the workbench would
+  otherwise derive, until the primitive behind them changes.
+- A contrast check that no lightness can satisfy says so instead of offering a
+  fix that fails.
+- Font names from a palette cannot add CSS of their own to the previews.
+- The Live panel reports the real connection state, reconnects, and shows which
+  values a proposal changes.
+
 ## [0.7.0] - 2026-12-26
 
 ### Added
@@ -21,7 +68,7 @@ Semantic Versioning.
 
 - Synced the built-in Wana presets with Wana Dune Dark and Sietch Light.
 
-## [0.6.0] - unreleased
+## [0.6.0] - 2026-12-14
 
 ### Added
 

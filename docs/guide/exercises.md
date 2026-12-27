@@ -32,10 +32,11 @@ Done when: the "don't" list is in your notes.
 *Chapter 1, case studies.* Load **Everforest Dark**. Open the **Map**, then add
 **Wana Dark** and **Gruvbox Dark** as references.
 
-- Notice that today's Wana neutrals sit on Gruvbox's dots, not on
-  Everforest's (`compare` says 7 of 24 slots are Gruvbox's, 0 are Everforest's).
-- Decide: does Wana keep a neutral room with warm text (Gruvbox), or take
-  Everforest's tinted slate? Write the reason down.
+- Notice that Wana's neutrals are tinted like Everforest's (h 225 against 240, C
+  near 0.015 in both) but sit lower: bg L is 0.285 against 0.324. Gruvbox's bg
+  has no tint at all.
+- Decide: does Wana keep the tinted slate, or take a neutral room with warm text
+  (Gruvbox)? Write the reason down.
 
 Done when: you've chosen the base for the neutrals and saved it as "Wana wip".
 
@@ -44,7 +45,7 @@ Done when: you've chosen the base for the neutrals and saved it as "Wana wip".
 *Chapters 1 and 3.* Set `bg_dim`, `bg`, `surface`, `overlay` and `border`.
 
 - Keep the steps even on the Map's neutral ladder.
-- Adjacent ΔE ≥ 0.02 (Checks → neutral ladder).
+- Adjacent ΔE ≥ 0.012, and 0.02 if you can (Checks → neutral ladder).
 - One tint for all five: the same h, C between 0.005 and 0.03.
 
 Done when: the ladder passes and looks like one material.
@@ -85,8 +86,7 @@ Done when: Wana Light passes Checks and feels like the same family.
 *Chapter 4.* Pick a body face, a heading face and a mono. Set the scale, leading
 and measure in the **Type** workspace. Read the Docs scene for five minutes.
 
-Done when: Wana's typography is no longer the system default, and you can say why
-each face was chosen.
+Done when: you can say why each face was chosen, including Inter if you keep it.
 
 ## 9. Space and motion
 
@@ -106,8 +106,8 @@ Done when: every state has a token and a non-colour cue.
 
 ## 11. Ship it
 
-*Chapter 7.* Export base24 to `wana/schemes`, run `gen.py --check`, re-run the
-logo recolour and do the 16px pass, then put DESIGN.md in the portfolio and blog
-repos. Close FN-D9S8 and FN-4ADE yourself.
+*Chapter 7.* Export the native file to your theme repo, generate base24 from it,
+recolour the logo and check it at 16px, then put DESIGN.md in the portfolio and
+blog repos.
 
 Done when: your terminal, editor and site share one signature.

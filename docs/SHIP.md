@@ -6,39 +6,39 @@ localStorage and in the six files the workbench exports.
 ## Before the release
 
 - [ ] `cargo fmt --all -- --check` passes.
-- [ ] `cargo clippy -p themr-engine -p themr-cli --all-targets -- -D warnings`
-      passes.
+- [ ] `cargo clippy --workspace --all-targets -- -D warnings` passes.
 - [ ] `cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings`
       passes.
-- [ ] `cargo test -p themr-engine -p themr-cli` passes.
+- [ ] `cargo test --workspace` passes.
 - [ ] `scripts/smoke.sh` reports `0 failed` against a release build. It covers
-      the eight scenes, the six export targets, reload, the share round-trip,
-      accessible names, axe-core and both reduced-motion states. What it cannot
+      the eight scenes, the workspaces, drafts, the six export targets, reload,
+      the share round-trip, accessible names, axe-core and both reduced-motion
+      states. What it cannot
       prove is listed in `docs/SMOKE.md`.
 - [ ] Exports are deterministic: the same palette renders the same bytes twice,
       and the native JSON round-trips every preset.
-- [ ] Import `wana/schemes/wana-dark.yaml`, export base24, and compare. base00 to
-      base05 and base08 to base0F match; base06, base07, base10, base11 and the
-      brights are derived by the workbench and can differ from a hand-authored
-      file.
+- [ ] Import a hand-authored base24 file, export base24, and compare: all 24
+      colours match.
 - [ ] One pass at phone width: sliders, checks, export, reload.
 - [ ] Record the measured gzip total in the release note. It is reported, not
-      gated; the last release build measured about 346 KiB.
+      gated; `docs/PRD.md` §4.1 holds the last measurement.
 
 ## Deploy
 
 - [ ] `npx wrangler deploy` from the repo root. `wrangler.jsonc` points at
-      `crates/themr-studio/dist` and serves it as a single-page app.
+      `crates/themr-studio/dist`. Do not also set headers in the dashboard;
+      `_headers` in that folder is the one place for them.
 - [ ] Open the deployed URL: the default palette loads, a hex edit moves the
       workbench, an export downloads, and a reload restores the working palette.
-- [ ] Roll back with `npx wrangler versions rollback <version>` if the deploy
-      regresses.
+- [ ] If the deploy regresses, `npx wrangler rollback` returns to the previous
+      version; add a version id from `npx wrangler deployments list` for an
+      older one.
 
 ## Known limits
 
-- base24 slots 06, 07, 10, 11 and the twelve-to-seventeen brights are derived
-  from the primitives. A scheme that picks its own values there will not
-  round-trip byte for byte.
+- base24 slots 06, 07, 10, 11 and the brights are derived from the primitives
+  when a palette starts in the workbench. An imported scheme keeps its own values
+  until you edit the primitive behind them.
 - Palette edits stay in one browser; there is no account and no sync.
 - The previews are illustrations, not parsers: tokenising, editor file switching
   and docs anchors are out of scope by decision (PRD §8).

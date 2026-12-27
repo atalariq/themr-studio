@@ -44,13 +44,13 @@ repo also links a
 | blue | 0.766 | 0.111 | 259.9 |
 | pink (magenta) | 0.870 | 0.075 | 336.3 |
 
-It's the only dark preset here with zero audit failures: text/bg is 11.34:1 and
-muted/bg is 7.37:1.
+It has zero audit failures, which few upstream themes manage: text/bg is 11.34:1
+and muted/bg is 7.37:1.
 
 ## What Wana can borrow
 
-- **Write the usage table.** Wana already has a slot map; add a one-page "which
-  token for which job" table to Wana's README. The studio's
+- **Write the usage table.** Add a one-page "which token for which job" table to
+  Wana's README. The studio's
   [DESIGN.md export](../07-applying-it.md) is a first draft of it.
 - **Pastel by lightness.** If you want a touch of Catppuccin's sweetness without
   its violet cast, raise L on one or two accents (pink, blue) rather than
