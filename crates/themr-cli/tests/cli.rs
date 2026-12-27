@@ -289,3 +289,157 @@ fn fuse_prints_native_json_and_supports_report_flag() {
     assert_eq!(report["palette"]["schema"], "themr.palette/1");
     assert_eq!(report["failuresAfter"], 0);
 }
+
+/// The surface `docs/STABILITY.md` promises to scripts. Adding a line here is
+/// fine; removing or renaming one needs a new major version.
+const FLAGS: [(&str, &[&str]); 10] = [
+    ("list", &["--json"]),
+    ("show", &["--native", "--json"]),
+    ("audit", &["--preset", "--native", "--json"]),
+    ("fix", &["--preset", "--native", "--check", "--all"]),
+    ("export", &["--preset", "--native", "--target", "--notes"]),
+    ("import", &["--format"]),
+    ("compare", &["--json"]),
+    (
+        "fuse",
+        &[
+            "--source",
+            "--name",
+            "--auto-fit",
+            "--foundations-from",
+            "--mappings-from",
+            "--lock",
+            "--json",
+        ],
+    ),
+    (
+        "bridge",
+        &[
+            "--port",
+            "--owner-token",
+            "--agent-token",
+            "--file",
+            "--origin",
+        ],
+    ),
+    ("mcp", &["--bridge", "--token", "--agent"]),
+];
+
+#[test]
+fn the_promised_commands_and_flags_exist() {
+    for (command, flags) in FLAGS {
+        let output = themr(&[command, "--help"]);
+        assert_success(&output);
+        let help = stdout_of(&output);
+        let known: Vec<&str> = help
+            .split_whitespace()
+            .filter(|word| word.starts_with("--"))
+            .collect();
+        for flag in flags {
+            assert!(known.contains(flag), "{command} lost {flag}: {known:?}");
+        }
+    }
+}
+
+/// The first record behind each path, so a list is checked by its first item.
+fn has_path(value: &Value, path: &str) -> bool {
+    path.split('.')
+        .try_fold(value, |at, key| match at {
+            Value::Array(items) => items.first()?.get(key),
+            other => other.get(key),
+        })
+        .is_some()
+}
+
+#[test]
+fn the_promised_json_keys_exist() {
+    let cases: [(&[&str], &[&str]); 5] = [
+        (
+            &["list", "--json"],
+            &["count", "presets.name", "presets.mode"],
+        ),
+        (
+            &["audit", "--preset", "Solarized Dark", "--json"],
+            &[
+                "palette",
+                "mode",
+                "failures",
+                "warnings",
+                "gamut",
+                "checks.name",
+                "checks.pass",
+                "checks.ratio",
+                "checks.floor",
+                "checks.grade",
+                "checks.fg",
+                "checks.bg",
+                "checks.fix",
+                "ladder.from",
+                "ladder.to",
+                "ladder.deltaE",
+                "ladder.pass",
+            ],
+        ),
+        (
+            &["compare", "Nord", "Dracula", "--json"],
+            &[
+                "left",
+                "right",
+                "slots",
+                "changed",
+                "diffs.slot",
+                "diffs.left",
+                "diffs.right",
+            ],
+        ),
+        (
+            &["compare", "Nord", "Dracula", "Wana Dark", "--json"],
+            &[
+                "palettes.name",
+                "palettes.mode",
+                "palettes.failCount",
+                "palettes.totalChecks",
+                "palettes.worstRatio",
+                "palettes.meanDeltaFromPrimary",
+                "rows.key",
+                "rows.group",
+                "rows.cells.hex",
+                "rows.cells.oklch",
+                "rows.cells.deltaEFromPrimary",
+            ],
+        ),
+        (
+            &["fuse", "--source", "Nord", "--source", "Dracula", "--json"],
+            &[
+                "palette.schema",
+                "failuresAfter",
+                "clampedPrimitives",
+                "autoFixedChecks",
+                "warnings",
+            ],
+        ),
+    ];
+    for (args, paths) in cases {
+        let text = stdout_of(&themr(args));
+        let value: Value = serde_json::from_str(&text).expect("JSON output");
+        for path in paths {
+            assert!(has_path(&value, path), "{args:?} lost {path}: {text}");
+        }
+    }
+}
+
+/// Status 1 with a report is a palette that fails; status 1 with an empty
+/// stdout is a command that could not do its work; 2 is a wrong command line.
+#[test]
+fn the_promised_exit_statuses_hold() {
+    let failing = themr(&["audit", "--preset", "Solarized Dark"]);
+    assert_eq!(failing.status.code(), Some(1));
+    assert!(!failing.stdout.is_empty());
+
+    let unknown = themr(&["audit", "--preset", "no such palette"]);
+    assert_eq!(unknown.status.code(), Some(1));
+    assert!(unknown.stdout.is_empty());
+    assert!(!unknown.stderr.is_empty());
+
+    assert_eq!(themr(&["audit", "--no-such-flag"]).status.code(), Some(2));
+}

@@ -358,30 +358,53 @@ pub async fn serve_stdio(bridge: Option<BridgeClient>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// The tool names are the contract with the client; nothing else pins them.
+    /// The contract with the client, promised in `docs/STABILITY.md`: every tool
+    /// with its parameters, the required ones first. An optional parameter may
+    /// be added; anything else here needs a new major version.
     #[test]
-    fn the_router_exposes_exactly_the_twelve_tool_names() {
-        let mut names: Vec<String> = ThemrServer::tool_router()
+    fn the_router_exposes_exactly_the_promised_tools() {
+        let mut tools: Vec<String> = ThemrServer::tool_router()
             .list_all()
             .iter()
-            .map(|tool| tool.name.to_string())
+            .map(|tool| {
+                let required: Vec<&str> = tool
+                    .input_schema
+                    .get("required")
+                    .and_then(|r| r.as_array())
+                    .map(|r| r.iter().filter_map(|v| v.as_str()).collect())
+                    .unwrap_or_default();
+                let mut optional: Vec<&str> = tool
+                    .input_schema
+                    .get("properties")
+                    .and_then(|p| p.as_object())
+                    .map(|p| p.keys().map(String::as_str).collect())
+                    .unwrap_or_default();
+                optional.retain(|name| !required.contains(name));
+                optional.sort_unstable();
+                format!(
+                    "{}({}) [{}]",
+                    tool.name,
+                    required.join(", "),
+                    optional.join(", ")
+                )
+            })
             .collect();
-        names.sort();
+        tools.sort();
         assert_eq!(
-            names,
-            vec![
-                "add_live_note",
-                "audit_palette",
-                "compare_palette",
-                "export_palette",
-                "fix_palette",
-                "fuse_palettes",
-                "get_live_state",
-                "get_palette",
-                "import_palette",
-                "list_presets",
-                "propose_palette",
-                "set_live_compare",
+            tools,
+            [
+                "add_live_note(primitive, note) []",
+                "audit_palette(palette) []",
+                "compare_palette(left, right) []",
+                "export_palette(palette, target) [notes]",
+                "fix_palette(palette, check) []",
+                "fuse_palettes(sources) [autoFitContrast, foundationsFrom, locks, mappingsFrom, name]",
+                "get_live_state() []",
+                "get_palette(palette) []",
+                "import_palette(format, content) []",
+                "list_presets() []",
+                "propose_palette(title, palette) [direct, rationale]",
+                "set_live_compare(compareList) []",
             ]
         );
     }
