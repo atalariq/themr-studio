@@ -244,7 +244,7 @@ impl Studio {
         {
             let studio = *self;
             wasm_bindgen_futures::spawn_local(async move {
-                sleep_ms(for_ms).await;
+                crate::dom::sleep_ms(for_ms).await;
                 if studio.toast_seq.get_untracked() == seq {
                     studio.dismiss_toast();
                 }
@@ -646,16 +646,6 @@ fn now_ms() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
-}
-
-#[cfg(target_arch = "wasm32")]
-async fn sleep_ms(ms: i32) {
-    let promise = js_sys::Promise::new(&mut |resolve, _| {
-        if let Some(win) = web_sys::window() {
-            let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
-        }
-    });
-    let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
 }
 
 #[cfg(test)]

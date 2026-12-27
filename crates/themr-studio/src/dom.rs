@@ -39,6 +39,15 @@ pub async fn write_clipboard(text: &str) -> bool {
             .is_ok()
 }
 
+pub async fn sleep_ms(ms: i32) {
+    let promise = js_sys::Promise::new(&mut |resolve, _| {
+        if let Some(win) = web_sys::window() {
+            let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
+        }
+    });
+    let _ = JsFuture::from(promise).await;
+}
+
 pub fn download_file(name: &str, text: &str) {
     let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
         return;
@@ -59,7 +68,11 @@ pub fn download_file(name: &str, text: &str) {
         a.set_download(name);
         a.click();
     }
-    let _ = web_sys::Url::revoke_object_url(&url);
+    // Safari can start reading the blob after the click has returned.
+    wasm_bindgen_futures::spawn_local(async move {
+        sleep_ms(40_000).await;
+        let _ = web_sys::Url::revoke_object_url(&url);
+    });
 }
 
 /// Name and text of the file chosen in `input`. The choice is cleared, so the
