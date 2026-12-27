@@ -8,7 +8,7 @@ use crate::components::export_card::ExportCard;
 use crate::components::fusion_workspace::{FusionMix, FusionWorkspace};
 use crate::components::guide::{Guide, Welcome};
 use crate::components::icon::Icon;
-use crate::components::library::{DraftsCard, ImportCard, SavedCard};
+use crate::components::library::{BackupCard, DraftsCard, ImportCard, SavedCard};
 use crate::components::live_panel::LivePanel;
 use crate::components::mapping::Mapping;
 use crate::components::oklch_map::OklchMap;
@@ -512,6 +512,7 @@ pub fn App() -> impl IntoView {
                 <div class="card"><ImportCard studio/></div>
                 <div class="card"><DraftsCard studio/></div>
                 <div class="card"><SavedCard studio/></div>
+                <div class="card"><BackupCard studio/></div>
             </aside>
 
             // The region is always there: a live region that appears together

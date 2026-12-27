@@ -356,7 +356,7 @@ pub fn Guide(
                             </details>
                             <details>
                                 <summary>"Where is my palette saved?"</summary>
-                                <p>"In this browser's localStorage, so clearing site data deletes it. Export native JSON for a file you can keep or move."</p>
+                                <p>"In this browser's localStorage, so clearing site data deletes it. \"Back up all\" saves every palette and draft to one file, and \"Restore backup\" brings them back here or in another browser."</p>
                             </details>
                         </section>
                     </div>

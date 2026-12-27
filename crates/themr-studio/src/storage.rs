@@ -49,6 +49,7 @@ pub(crate) mod raw {
     std::thread_local! {
         static ITEMS: RefCell<BTreeMap<String, String>> = const { RefCell::new(BTreeMap::new()) };
         static FULL: Cell<bool> = const { Cell::new(false) };
+        static FULL_KEY: Cell<&'static str> = const { Cell::new("") };
     }
 
     pub fn get(key: &str) -> Option<String> {
@@ -56,7 +57,7 @@ pub(crate) mod raw {
     }
 
     pub fn set(key: &str, value: &str) -> bool {
-        if FULL.get() {
+        if FULL.get() || FULL_KEY.get() == key {
             return false;
         }
         ITEMS.with_borrow_mut(|items| items.insert(key.to_string(), value.to_string()));
@@ -71,6 +72,12 @@ pub(crate) mod raw {
     #[cfg(test)]
     pub fn refuse_writes(refuse: bool) {
         FULL.set(refuse);
+    }
+
+    /// Make writes to one key fail, as a store that fills up halfway does.
+    #[cfg(test)]
+    pub fn refuse_key(key: &'static str) {
+        FULL_KEY.set(key);
     }
 }
 
@@ -88,6 +95,44 @@ fn read_map(key: &str) -> BTreeMap<String, String> {
 
 fn write_map(key: &str, index: &BTreeMap<String, String>) -> bool {
     serde_json::to_string(index).is_ok_and(|text| raw::set(key, &text))
+}
+
+/// Every stored palette as native JSON by name.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Lists {
+    pub saved: BTreeMap<String, String>,
+    pub drafts: BTreeMap<String, String>,
+}
+
+impl Lists {
+    pub fn has(&self, name: &str) -> bool {
+        self.saved.contains_key(name) || self.drafts.contains_key(name)
+    }
+}
+
+pub fn lists() -> Lists {
+    Lists {
+        saved: read_map(INDEX_KEY),
+        drafts: read_map(DRAFTS_KEY),
+    }
+}
+
+/// Write both lists, or leave both as they were.
+pub fn store_lists(lists: &Lists) -> bool {
+    let before = raw::get(INDEX_KEY);
+    if !write_map(INDEX_KEY, &lists.saved) {
+        return false;
+    }
+    if write_map(DRAFTS_KEY, &lists.drafts) {
+        return true;
+    }
+    match before {
+        Some(text) => {
+            raw::set(INDEX_KEY, &text);
+        }
+        None => raw::remove(INDEX_KEY),
+    }
+    false
 }
 
 /// The storage key of a palette list that could not be read, if there is one.
@@ -113,28 +158,33 @@ pub fn unique_wip_name(base: &str) -> String {
         "" => "Untitled",
         name => name,
     };
-    free_name(|n| match n {
-        1 => format!("{stem}{WIP_SUFFIX}"),
-        n => format!("{stem} {n}{WIP_SUFFIX}"),
-    })
+    free_name(|n| wip_name(stem, n))
+}
+
+/// The `n`th name to try for a draft of `stem`.
+pub fn wip_name(stem: &str, n: usize) -> String {
+    saved_name(stem, n) + WIP_SUFFIX
+}
+
+/// The `n`th name to try for a palette called `base`.
+pub fn saved_name(base: &str, n: usize) -> String {
+    match n {
+        1 => base.to_string(),
+        n => format!("{base} {n}"),
+    }
 }
 
 /// `base`, or the first `base 2`, `base 3`… that no draft, saved palette or
 /// preset has.
 pub fn unique_name(base: &str) -> String {
-    free_name(|n| match n {
-        1 => base.to_string(),
-        n => format!("{base} {n}"),
-    })
+    free_name(|n| saved_name(base, n))
 }
 
 fn free_name(candidate: impl Fn(usize) -> String) -> String {
-    let (drafts, saved) = (read_map(DRAFTS_KEY), read_map(INDEX_KEY));
+    let lists = lists();
     (1..)
         .map(candidate)
-        .find(|name| {
-            !drafts.contains_key(name) && !saved.contains_key(name) && preset(name).is_none()
-        })
+        .find(|name| !lists.has(name) && preset(name).is_none())
         .expect("an unbounded range has a free name")
 }
 

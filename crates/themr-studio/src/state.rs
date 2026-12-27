@@ -7,6 +7,7 @@ use themr_engine::{
     SyntaxTarget, Typography, commit, create_history, preset, redo, undo,
 };
 
+use crate::backup::{self, Restored};
 use crate::storage;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -574,6 +575,33 @@ impl Studio {
         });
     }
 
+    /// A file with every stored palette and how many it holds. The palette on
+    /// screen is in it too, even when nothing has stored it yet.
+    pub fn backup(&self) -> (String, usize) {
+        self.commit_drag();
+        let mut lists = storage::lists();
+        let active = self.palette_untracked();
+        if !storage::resolve_any(&active.name).is_some_and(|known| same_content(&known, &active)) {
+            backup::add_draft(&mut lists, active);
+        }
+        let count = lists.saved.len() + lists.drafts.len();
+        (backup::write(&lists), count)
+    }
+
+    /// Add the palettes of a backup to the ones here. It replaces nothing, and
+    /// the palette on screen stays.
+    pub fn restore(&self, text: &str) -> Result<Restored, String> {
+        self.commit_drag();
+        let mut lists = storage::lists();
+        let restored = backup::merge(&mut lists, text)?;
+        if restored.added > 0 && !storage::store_lists(&lists) {
+            return Err("browser storage refused the restore; nothing was changed".into());
+        }
+        self.refresh_lists();
+        self.say(restored.summary());
+        Ok(restored)
+    }
+
     /// Ignores a list with nothing in it that this browser can show.
     pub fn set_compare_names(&self, names: Vec<String>) {
         let known: Vec<String> = names
@@ -835,5 +863,150 @@ mod tests {
         assert_eq!(s.compare_names.get_untracked(), before);
         s.set_compare_names(vec!["Nobody".into(), "Dracula".into()]);
         assert_eq!(s.compare_names.get_untracked(), ["Dracula"]);
+    }
+
+    /// Local storage as v0.7.0 left it, recorded from that build. See
+    /// `docs/STABILITY.md`: it is never regenerated.
+    fn open_v0_7_storage() -> (Owner, Studio) {
+        let text = include_str!("../fixtures/local-storage-v0.7.0.json");
+        let items: std::collections::BTreeMap<String, String> = serde_json::from_str(text).unwrap();
+        for (key, value) in &items {
+            storage::raw::set(key, value);
+        }
+        let owner = Owner::new();
+        owner.set();
+        (
+            owner,
+            Studio::new(storage::restore_current().expect("the working palette")),
+        )
+    }
+
+    #[test]
+    fn local_storage_from_v0_7_still_opens() {
+        let (_owner, s) = open_v0_7_storage();
+        assert_eq!(s.toast.get_untracked(), "", "nothing to complain about");
+        assert_eq!(s.palette_untracked().name, "Wana Dark (WIP)");
+        assert_eq!(s.drafts.get_untracked(), ["Nord (WIP)", "Wana Dark (WIP)"]);
+        assert_eq!(
+            s.saved.get_untracked(),
+            ["Mine é \"quoted\"", "Slot Mapped"]
+        );
+        assert_eq!(
+            s.last_wip.get_untracked().as_deref(),
+            Some("Wana Dark (WIP)")
+        );
+        assert_eq!(s.compare_names.get_untracked(), ["Slot Mapped"]);
+        let mine = storage::load("Mine é \"quoted\"").unwrap();
+        assert_eq!(mine.hues.red.l, 0.5);
+        assert!(storage::load("Slot Mapped").unwrap().slot_map.len() > 4);
+        assert!(!storage::chrome_enabled());
+        assert!(storage::onboarded());
+        assert!(storage::lessons_done().contains("colour"));
+    }
+
+    #[test]
+    fn a_backup_fills_an_empty_browser_with_the_same_palettes() {
+        let (_owner, s) = open_v0_7_storage();
+        let before = storage::lists();
+        let (file, count) = s.backup();
+        assert_eq!(count, 4);
+        assert_eq!(file, include_str!("../fixtures/backup-1.json"));
+        assert_eq!(s.backup().0, file, "the same palettes give the same bytes");
+
+        for name in s.drafts.get_untracked() {
+            s.delete_wip(&name);
+        }
+        for name in s.saved.get_untracked() {
+            s.delete_saved(&name);
+        }
+        let restored = s.restore(&file).unwrap();
+        assert_eq!((restored.added, restored.already_here), (4, 0));
+        assert_eq!(restored.renamed, []);
+        assert_eq!(storage::lists(), before);
+        assert_eq!(s.saved.get_untracked().len(), 2);
+
+        let again = s.restore(&file).unwrap();
+        assert_eq!((again.added, again.already_here), (0, 4));
+        assert_eq!(storage::lists(), before);
+    }
+
+    #[test]
+    fn a_restore_never_replaces_a_palette() {
+        let (_owner, s) = studio("Nord");
+        s.set_primitive_commit(RED, grey(0.5));
+        s.save_active("Mine").unwrap();
+        let (file, _) = s.backup();
+        s.set_primitive_commit(RED, grey(0.6));
+        s.save_active("Mine").unwrap();
+        let on_screen = s.palette_untracked();
+
+        let restored = s.restore(&file).unwrap();
+        assert_eq!(
+            restored.renamed,
+            [
+                ("Mine".to_string(), "Mine 2".to_string()),
+                ("Nord (WIP)".to_string(), "Nord 2 (WIP)".to_string()),
+            ]
+        );
+        assert!(restored.details().contains("Mine is now Mine 2"));
+        assert_eq!(storage::load("Mine").unwrap().hues.red, grey(0.6));
+        assert_eq!(storage::load("Mine 2").unwrap().hues.red, grey(0.5));
+        assert_eq!(s.palette_untracked(), on_screen);
+        assert_eq!(s.restore(&file).unwrap().added, 0, "twice adds nothing");
+    }
+
+    #[test]
+    fn a_backup_holds_the_unsaved_palette_on_screen() {
+        let (_owner, s) = studio("Nord");
+        assert_eq!(s.backup().1, 0, "a preset needs no backup");
+        let mut imported = preset("Nord").unwrap();
+        imported.name = "Imported".into();
+        imported.hues.red = grey(0.5);
+        s.open(imported);
+        let (file, count) = s.backup();
+        assert_eq!(count, 1);
+        assert!(storage::draft_names().is_empty(), "a backup stores nothing");
+        s.restore(&file).unwrap();
+        assert_eq!(storage::draft_names(), ["Imported (WIP)"]);
+    }
+
+    #[test]
+    fn a_damaged_backup_entry_is_named_and_the_rest_restored() {
+        let (_owner, s) = studio("Nord");
+        s.save_active("Mine").unwrap();
+        storage::raw::set(
+            "themr.studio.drafts.v1",
+            r#"{"Broken (WIP)":"{oops","Newer (WIP)":"{\"schema\":\"themr.palette/2\"}"}"#,
+        );
+        let (file, count) = s.backup();
+        assert_eq!(count, 3, "what cannot be read is still carried");
+        s.delete_saved("Mine");
+        let restored = s.restore(&file).unwrap();
+        assert_eq!(restored.added, 1);
+        assert_eq!(restored.unreadable, ["Broken (WIP)", "Newer (WIP)"]);
+        assert!(restored.details().contains("Broken (WIP)"));
+        assert_eq!(storage::saved_names(), ["Mine"]);
+    }
+
+    #[test]
+    fn a_restore_that_does_not_fit_changes_nothing() {
+        let (_owner, s) = open_v0_7_storage();
+        let (file, _) = s.backup();
+        s.delete_saved("Slot Mapped");
+        s.delete_wip("Nord (WIP)");
+        let before = storage::lists();
+        storage::raw::refuse_key("themr.studio.drafts.v1");
+        assert!(s.restore(&file).unwrap_err().contains("nothing"));
+        assert_eq!(storage::lists(), before);
+    }
+
+    #[test]
+    fn other_files_are_refused_with_a_reason() {
+        let (_owner, s) = studio("Nord");
+        let native = themr_engine::to_native_json(&s.palette_untracked());
+        assert!(s.restore(&native).unwrap_err().contains("Import"));
+        assert!(s.restore("base00: \"282828\"").is_err());
+        let newer = r#"{"schema":"themr.backup/2","saved":{}}"#;
+        assert!(s.restore(newer).unwrap_err().contains("themr.backup/2"));
     }
 }

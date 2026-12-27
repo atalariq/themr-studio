@@ -3,8 +3,10 @@
 use leptos::prelude::*;
 use themr_engine::{Palette, from_native_json, import_scheme, is_native_json};
 
-use crate::dom::take_file;
+use crate::backup::{is_backup, palettes};
+use crate::dom::{download_file, take_file};
 use crate::state::Studio;
+use crate::storage;
 
 fn parse(text: &str) -> Result<Palette, String> {
     if is_native_json(text) {
@@ -18,14 +20,26 @@ fn parse(text: &str) -> Result<Palette, String> {
 pub fn ImportCard(studio: Studio) -> impl IntoView {
     let text = RwSignal::new(String::new());
     let error = RwSignal::new(String::new());
-    let import = move |source: &str| match parse(source) {
-        Ok(palette) => {
-            let name = studio.open(palette);
-            text.set(String::new());
-            error.set(String::new());
-            studio.say(format!("imported {name}"));
+    let import = move |source: &str| {
+        if is_backup(source) {
+            match studio.restore(source) {
+                Ok(restored) => {
+                    text.set(String::new());
+                    error.set(restored.details());
+                }
+                Err(message) => error.set(message),
+            }
+            return;
         }
-        Err(message) => error.set(message),
+        match parse(source) {
+            Ok(palette) => {
+                let name = studio.open(palette);
+                text.set(String::new());
+                error.set(String::new());
+                studio.say(format!("imported {name}"));
+            }
+            Err(message) => error.set(message),
+        }
     };
     let import_file =
         move |ev: leptos::ev::Targeted<leptos::ev::Event, web_sys::HtmlInputElement>| {
@@ -211,5 +225,61 @@ pub fn SavedCard(studio: Studio) -> impl IntoView {
             open=Callback::new(move |name: String| studio.load_any(&name))
             delete=Callback::new(move |name: String| studio.delete_saved(&name))
         />
+    }
+}
+
+/// Local storage is the only copy, so there is a way to take all of it along.
+#[component]
+pub fn BackupCard(studio: Studio) -> impl IntoView {
+    let error = RwSignal::new(String::new());
+    let back_up = move |_| {
+        let (text, count) = studio.backup();
+        // A list that cannot be read reads as empty, which must not look like
+        // a complete backup.
+        error.set(storage::damaged_list().map_or_else(String::new, |copy| {
+            format!("a stored list could not be read and is not in the backup; its copy is in localStorage under {copy}")
+        }));
+        if count == 0 {
+            studio.say("nothing to back up yet: no saved palette and no draft");
+            return;
+        }
+        let day = String::from(js_sys::Date::new_0().to_iso_string());
+        download_file(&format!("themr-backup-{}.json", &day[..10]), &text);
+        studio.say(format!("backed up {}", palettes(count)));
+    };
+    let restore = move |ev: leptos::ev::Targeted<leptos::ev::Event, web_sys::HtmlInputElement>| {
+        let input = ev.target();
+        wasm_bindgen_futures::spawn_local(async move {
+            match take_file(input).await {
+                Some((_, Some(source))) => match studio.restore(&source) {
+                    Ok(restored) => error.set(restored.details()),
+                    Err(message) => error.set(message),
+                },
+                Some((name, None)) => error.set(format!("{name} cannot be read as text")),
+                None => {}
+            }
+        });
+    };
+    view! {
+        <h3>"Backup"</h3>
+        <p class="sub" id="backup-help">
+            "Saved palettes and drafts exist only in this browser. A backup holds all of them. Restoring adds them back and replaces nothing."
+        </p>
+        <div class="grid2">
+            <button type="button" class="btn" aria-describedby="backup-help" on:click=back_up>
+                "Back up all"
+            </button>
+            <label class="btn file-btn">
+                "Restore backup"
+                <input
+                    type="file"
+                    class="visually-hidden"
+                    accept=".json"
+                    aria-describedby="backup-help backup-error"
+                    on:change:target=restore
+                />
+            </label>
+        </div>
+        <p class="import-error" id="backup-error" role="status">{error}</p>
     }
 }

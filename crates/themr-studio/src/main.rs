@@ -1,4 +1,5 @@
 mod app;
+mod backup;
 mod chrome;
 mod components;
 mod dom;
