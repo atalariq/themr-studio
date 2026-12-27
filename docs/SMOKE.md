@@ -8,15 +8,20 @@ hand, and each one had to reconstruct its own evidence.
 
 ## When to run
 
-- Before tagging a release or deploying.
+CI runs it on every push and pull request against the build it just made, and a
+deploy waits for CI. Run it by hand to see a failure before pushing:
+
+- Before tagging a release.
 - After touching a preview scene, an export target, the share link, the theme
   chrome, or anything under `prefers-reduced-motion`.
 - After changing a dialog, a control label, or the heading structure.
 
 ## Prerequisites
 
-`trunk`, `agent-browser` with a Chromium install, `python3`. The script serves
-`crates/themr-studio/dist` (or `DIST`) with `python3 -m http.server`, so nothing else runs.
+`trunk`, `agent-browser` with a Chromium install, `python3`, `curl`. CI pins
+`agent-browser@0.45.1`; change that line in `ci.yml` when you move to another
+version. The script serves `crates/themr-studio/dist` (or `DIST`) with
+`python3 -m http.server`, so nothing else runs.
 
 ## Run
 
@@ -55,6 +60,7 @@ saved palettes, and it closes its browser session and server on exit.
 | axe Fusion | axe-core finds nothing outside the colour-contrast rule in Fusion |
 | edit forks a draft | Editing a preset stores a `<name> (WIP)` draft |
 | delete can be undone | Undo in the message restores a deleted draft |
+| backup brings a palette back | "Back up all" writes a `themr.backup/1` file, and restoring that file after a delete brings the palette back |
 | guide lists lessons | The Guide's Lessons section shows all nine chapters |
 | lesson tick is stored | Ticking an exercise persists in localStorage |
 | lesson opens its tool | A lesson's tool button closes the Guide and opens that workspace |

@@ -27,7 +27,7 @@ jobs:
       - run: cargo test --workspace --locked
 
   wasm-build:
-    name: wasm build + bundle size
+    name: wasm build, bundle size and browser smoke
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -52,3 +52,10 @@ jobs:
             total=$((total + size))
           done
           echo "total: $total bytes gzip"
+      # Chrome comes with the runner image. The browser driver is pinned because
+      # the script reads its output.
+      - name: browser smoke
+        timeout-minutes: 10
+        run: |
+          npm install --global agent-browser@0.45.1
+          SKIP_BUILD=1 scripts/smoke.sh
