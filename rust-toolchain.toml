@@ -1,5 +1,5 @@
 [toolchain]
-# Trunk 0.22 needs 1.96.1 or newer; keep one pinned floor for CI and Nix.
+# Follows stable, in CI and in Nix; the floor is `rust-version` in Cargo.toml.
 channel = "stable"
 components = ["clippy", "rustfmt"]
 targets = ["wasm32-unknown-unknown"]

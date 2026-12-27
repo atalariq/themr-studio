@@ -1,7 +1,7 @@
 //! Pure colour engine and token model for themr studio.
 //!
 //! No framework, no network, no globals. `themr-engine` is the contract every
-//! surface (this app, a future CLI) reads; keep it free of UI concerns.
+//! surface (this app, the CLI, the MCP server) reads; keep it free of UI concerns.
 
 pub mod checks;
 pub mod color;
@@ -11,6 +11,7 @@ pub mod foundations;
 pub mod fusion;
 pub mod history;
 pub mod import;
+pub mod live;
 pub mod map;
 pub mod model;
 pub mod native;
@@ -19,13 +20,13 @@ pub mod ramp;
 pub mod share;
 
 pub use checks::{
-    Audit, ChromeCheck, ContrastCheck, Fix, GamutIssue, apply_fix, audit, chrome_checks,
+    Audit, ChromeCheck, ContrastCheck, Fix, GamutIssue, apply_fix, audit, chrome_checks, fix_all,
     focus_color,
 };
 pub use color::{
-    HexError, Oklch, contrast, contrast_hex, delta_e, fit_lightness, format_oklch, hex_to_oklch,
-    hex_to_rgb, in_gamut, max_chroma, oklch_to_hex, oklch_to_linear, oklch_to_rgb, parse_hex,
-    parse_hex_keeping_hue, parse_oklch, rgb_to_oklch, wcag_grade,
+    HexError, Oklch, clamp_chroma, contrast, contrast_hex, delta_e, fit_lightness, format_oklch,
+    hex_to_oklch, hex_to_rgb, in_gamut, max_chroma, oklch_to_hex, oklch_to_linear, oklch_to_rgb,
+    parse_hex, parse_hex_keeping_hue, parse_oklch, rgb_to_oklch, wcag_grade,
 };
 pub use compare::{
     CompareCell, CompareError, CompareMatrix, ComparePaletteSummary, CompareRow, compare_palettes,
@@ -39,8 +40,8 @@ pub use import::{
     parse_scheme, parse_slot_map,
 };
 pub use model::{
-    HueKey, Mode, NeutralKey, Palette, PrimitiveKey, ResolvableKey, SemanticKey, SyntaxKey,
-    SyntaxTarget, TextKey,
+    HueKey, LADDER_FLOOR, Mode, NeutralKey, Palette, PrimitiveKey, ResolvableKey, SemanticKey,
+    SyntaxKey, SyntaxTarget, TextKey,
 };
 pub use native::{NativeError, from_native_json, is_native_json, to_native_json};
 pub use presets::{DEFAULT_PRESET, all_presets, preset, preset_names};

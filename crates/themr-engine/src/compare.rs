@@ -6,10 +6,7 @@ use std::fmt;
 use crate::checks::audit;
 use crate::color::{Oklch, contrast, delta_e, oklch_to_hex};
 use crate::map::{Group, mean_delta, primitive_keys};
-use crate::model::{Mode, Palette, PrimitiveKey, SemanticKey};
-
-/// The ladder threshold shared with the audit checks.
-const LADDER_FLOOR: f64 = 0.012;
+use crate::model::{LadderStep, Mode, Palette, PrimitiveKey, SemanticKey};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompareError(pub String);
@@ -91,7 +88,7 @@ pub fn compare_palettes(palettes: &[Palette]) -> Result<CompareMatrix, CompareEr
                 .iter()
                 .map(|c| c.ratio)
                 .fold(f64::INFINITY, f64::min);
-            let ladder_pass = report.ladder.iter().all(|s| s.d >= LADDER_FLOOR);
+            let ladder_pass = report.ladder.iter().all(LadderStep::pass);
             let mean_delta_from_primary = if idx == 0 {
                 0.0
             } else {

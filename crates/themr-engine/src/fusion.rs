@@ -7,17 +7,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::checks::{Fix, apply_fix, audit};
-use crate::color::{Oklch, in_gamut, max_chroma, oklch_to_linear};
+use crate::checks::{audit, fix_all};
+use crate::color::{Oklch, clamp_chroma};
 use crate::map::primitive_keys;
 use crate::model::{Hues, Mode, Neutral, Palette, PrimitiveKey, Text};
 
 /// Chroma below this threshold is effectively grey; preserve the dominant
 /// source's hue instead of spinning on numerical noise.
 const ACHROMATIC_CHROMA: f64 = 0.005;
-
-/// Bounded iteration limit for auto-fit contrast so fusion always terminates.
-const MAX_AUTO_FIT_STEPS: usize = 32;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FusionError(pub String);
@@ -84,15 +81,6 @@ fn validate_weight(label: &str, w: f64) -> Result<(), FusionError> {
         )));
     }
     Ok(())
-}
-
-fn clamp_gamut(c: Oklch) -> (Oklch, bool) {
-    if in_gamut(oklch_to_linear(c), 1e-6) {
-        return (c, false);
-    }
-    let max_c = max_chroma(c.l, c.h, 1e-4);
-    let clamped = (max_c - 1e-4).max(0.0);
-    (Oklch::new(c.l, clamped, c.h), true)
 }
 
 fn blend_oklch(samples: &[(Oklch, f64)]) -> Oklch {
@@ -221,6 +209,7 @@ pub fn fuse(spec: &FusionSpec) -> Result<FusionOutcome, FusionError> {
             spec.name.trim().to_string()
         },
         mode: Mode::Dark,
+        author: None,
         neutral: Neutral {
             bg: zero,
             bg_dim: zero,
@@ -274,72 +263,19 @@ pub fn fuse(spec: &FusionSpec) -> Result<FusionOutcome, FusionError> {
             }
             blend_oklch(&samples)
         };
-        let (clamped, was_clamped) = clamp_gamut(raw);
-        if was_clamped {
+        let clamped = clamp_chroma(raw);
+        if clamped != raw {
             clamped_set.insert(key);
         }
         palette.set_primitive(key, clamped);
     }
 
-    palette.mode = if palette.neutral.bg.l < 0.5 {
-        Mode::Dark
-    } else {
-        Mode::Light
-    };
+    palette.mode = Mode::of_canvas(palette.neutral.bg);
 
     let mut auto_fixed_checks = Vec::new();
-    let mut fixed_seen = BTreeSet::new();
 
     if spec.auto_fit_contrast {
-        let mut applied_moves: BTreeSet<(String, i64)> = BTreeSet::new();
-        for _ in 0..MAX_AUTO_FIT_STEPS {
-            let report = audit(&palette);
-            if report.failures() == 0 {
-                break;
-            }
-            let mut progressed = false;
-
-            // Gamut issues first so lightness fits operate inside sRGB.
-            if let Some(issue) = report.gamut.first() {
-                apply_fix(&mut palette, issue.fix);
-                clamped_set.insert(issue.key);
-                progressed = true;
-            } else {
-                for check in &report.contrast {
-                    if check.pass() {
-                        continue;
-                    }
-                    let Some(fix) = check.fix else {
-                        continue;
-                    };
-                    let (Fix::MoveLightness { key, to, .. } | Fix::ClampChroma { key, to }) = fix;
-                    if spec.locks.contains_key(&key) {
-                        continue;
-                    }
-                    let bucket = (to * 100_000.0).round() as i64;
-                    if !applied_moves.insert((check.name.clone(), bucket)) {
-                        continue;
-                    }
-                    apply_fix(&mut palette, fix);
-                    let moved = palette.primitive(key);
-                    let (clamped, was_clamped) = clamp_gamut(moved);
-                    if was_clamped {
-                        palette.set_primitive(key, clamped);
-                        clamped_set.insert(key);
-                    }
-                    if fixed_seen.insert(check.name.clone()) {
-                        auto_fixed_checks.push(check.name.clone());
-                    }
-                    progressed = true;
-                    break;
-                }
-            }
-
-            if !progressed {
-                break;
-            }
-        }
-
+        auto_fixed_checks = fix_all(&mut palette, |key| spec.locks.contains_key(&key));
         let after = audit(&palette);
         if after.failures() > 0 {
             warnings.push(format!(

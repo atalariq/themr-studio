@@ -13,27 +13,32 @@ permissions:
 
 concurrency:
   group: deploy-main
-  cancel-in-progress: true
+  # A deploy that is cancelled halfway leaves the upload unfinished.
+  cancel-in-progress: false
 
 jobs:
   deploy:
     name: build + deploy to Cloudflare Workers
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # A pull request from a fork whose branch is called main also matches
+    # `branches: [main]` above, and must never be deployed with these secrets.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
-          tool: trunk
+          tool: trunk@0.21.14
       - uses: ./.github/actions/setup-binaryen
-      - run: trunk build --release
+      - run: trunk build --release --locked
         working-directory: crates/themr-studio
       # Wrangler is pinned: a new major can change assets semantics.
       - name: Deploy to Workers Static Assets

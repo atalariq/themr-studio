@@ -42,13 +42,16 @@ numbers, export to wherever the palette is consumed.
   circular hue averaging, automatic sRGB gamut clamping, and optional contrast
   auto-fit.
 - **Optional local AI multiplayer.** Run `themr bridge` locally and connect
-  Studio's `Live` panel (completely offline until connected) so local MCP
+  Studio's `Live` panel (offline until you connect) so local MCP
   agents can inspect state, post primitive notes, suggest compare lists, and
   submit proposal-first palette diffs (`Allow Direct Co-Edit` is OFF by default).
 - **Custom presets.** Saved palettes and WIP drafts join the preset select and survive a switch.
+- **Backup.** One file with every saved palette and draft, and a restore that adds
+  them back without replacing anything.
 - **29 curated presets** with pinned upstream provenance in
   [LICENSES.md](LICENSES.md).
-- **No backend.** Static build, localStorage persistence, no network calls.
+- **No backend.** Static build, localStorage persistence, and no network calls
+  unless you connect the optional local bridge.
 - **The workbench themes itself.** The whole chrome follows the palette live,
   with a neutral fallback when a palette cannot carry readable text.
 
@@ -56,7 +59,7 @@ numbers, export to wherever the palette is consumed.
 
 ```sh
 nix develop            # Rust stable + wasm32 + Trunk + Binaryen
-cargo test -p themr-engine -p themr-cli
+cargo test --workspace
 cd crates/themr-studio && trunk serve   # http://127.0.0.1:5173
 ```
 
@@ -64,8 +67,10 @@ Without Nix: Rust ≥ 1.96.1, `rustup target add wasm32-unknown-unknown`,
 [Trunk](https://trunkrs.dev) ≥ 0.21, Binaryen.
 
 ```sh
-cargo clippy -p themr-engine -p themr-cli --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings
 cd crates/themr-studio && trunk build --release
+scripts/smoke.sh                        # browser checks against the release build
 ```
 
 ## Layout
@@ -75,6 +80,9 @@ crates/themr-engine/   pure Rust: colour math, model, checks, import, native, ex
 crates/themr-studio/   Leptos 0.8 CSR app
 crates/themr-cli/      `themr` binary: CLI subcommands and a local MCP server
 docs/PRD.md            scope and acceptance criteria
+docs/SHIP.md           release and rollback checklist
+docs/SMOKE.md          what the browser checks prove
+docs/STABILITY.md      what 1.x keeps compatible: files, links, storage, CLI, MCP
 docs/guide/            build-your-own design system course, with case studies
 AGENTS.md              working rules for coding agents
 ```
@@ -88,23 +96,25 @@ One install, two interfaces over the same engine. Async and file I/O live in
 cargo install --path crates/themr-cli
 themr list
 themr show "Wana Dark"
-themr audit --preset "Wana Dark"            # numbers and fixes; --json for machines
-themr fix --check text/bg --preset "Wana Dark"
+themr audit --preset "Nord"                 # numbers and fixes; exits 1 on a failure
+themr fix --check error --preset "Nord"     # one fix, or --all
 themr export --target base24 --preset "Wana Dark"
 themr import --format base16 scheme.base16.yaml
-themr compare "Wana Dark" Nord
+themr compare "Wana Dark" Nord              # base24 slots; 3 to 6 palettes: primitives
 themr fuse --source "Wana Dark:0.6" --source "Nord:0.4" --name "Wana Nord" --auto-fit
 themr bridge --port 4321 --file palette.json
 ```
 
 A palette is a preset name or a native JSON document. `audit`, `fix` and
 `export` take `--preset <name>` or `--native <file|->`; `show` takes the name
-positionally or `--native`; `compare` takes two names or files positionally;
+positionally or `--native`; `compare` takes 2 to 6 names or files positionally;
 `fuse` takes 2..=6 `--source <ref>[:weight]` flags plus optional `--lock <prim=idx>`,
 `--auto-fit`, and `--json`. `bridge` starts a localhost-only (`127.0.0.1`) HTTP +
 SSE collaboration server with separate `owner_token` (for Studio via `#bridge=...&token=<owner_token>`)
-and `agent_token` (for `themr mcp --bridge ... --token <agent_token>`), plus optional
-symlink-safe atomic `--file` sync.
+and `agent_token` (for `themr mcp --bridge ... --token <agent_token>`). `--file`
+loads a native file and writes edits back to it atomically, after copying the
+original to `<file>.bak`. A self-hosted Studio needs its own address allowed with
+`--origin https://studio.example`.
 `--json` exists on `list`, `show`, `audit`, `compare` and `fuse`; `fix` prints the
 corrected native palette. stdout carries only the payload, and progress/change
 descriptions go to stderr.
@@ -128,8 +138,9 @@ Claude Desktop config:
 ## Deploy (owner steps)
 
 The workflow builds `crates/themr-studio/dist` and deploys it to **Cloudflare
-Workers Static Assets** with Wrangler 4 (`wrangler.jsonc`, assets-only, SPA
-fallback). Static asset requests are free and unlimited.
+Workers Static Assets** with Wrangler 4 (`wrangler.jsonc`, assets-only).
+`crates/themr-studio/_headers` sets the content security policy and caching.
+Static asset requests are free and unlimited.
 
 Before the first deploy:
 

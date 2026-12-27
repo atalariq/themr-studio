@@ -8,8 +8,8 @@
 //! makes a palette portable: swap the mapping, keep the geometry.
 //!
 //! A palette that came from a slot-mapped scheme also carries a `slot_map`:
-//! editing a mapped token rewrites its base slot, while `passthrough` slots are
-//! kept exactly as imported.
+//! editing a mapped token rewrites its base slot. `passthrough` slots are kept
+//! exactly as imported until the token they derive from changes.
 
 use std::collections::BTreeMap;
 
@@ -31,6 +31,12 @@ impl Mode {
             Mode::Dark => "dark",
             Mode::Light => "light",
         }
+    }
+
+    /// The mode a canvas implies. Editing the canvas past the middle flips it,
+    /// so derived slots and generated docs never describe the other variant.
+    pub fn of_canvas(bg: Oklch) -> Self {
+        if bg.l > 0.5 { Mode::Light } else { Mode::Dark }
     }
 
     /// +1 when text needs to get lighter to stand out, -1 when it needs to get darker.
@@ -205,6 +211,9 @@ pub struct Syntax {
 pub struct Palette {
     pub name: String,
     pub mode: Mode,
+    /// Credit for the scheme, from an imported file or an upstream preset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
     pub neutral: Neutral,
     pub text: Text,
     pub hues: Hues,
@@ -214,8 +223,8 @@ pub struct Palette {
     /// token. Empty for generic palettes, which derive their slots instead.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub slot_map: BTreeMap<String, String>,
-    /// Imported slots the map does not consume, kept so export returns them as
-    /// they arrived.
+    /// Imported slots no token consumes, kept so export returns them as they
+    /// arrived.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub passthrough: BTreeMap<String, String>,
     /// Typography, spacing and motion: the foundations below colour.
@@ -510,6 +519,20 @@ pub enum ResolvableKey {
     Syntax(SyntaxKey),
 }
 
+pub(crate) fn dependent_slots(key: PrimitiveKey) -> &'static [&'static str] {
+    match key {
+        PrimitiveKey::Neutral(NeutralKey::Bg) => &["base10", "base11"],
+        PrimitiveKey::Text(TextKey::Text) => &["base06", "base07"],
+        PrimitiveKey::Hue(HueKey::Red) => &["base12"],
+        PrimitiveKey::Hue(HueKey::Yellow) => &["base13"],
+        PrimitiveKey::Hue(HueKey::Green) => &["base14"],
+        PrimitiveKey::Hue(HueKey::Cyan) => &["base15"],
+        PrimitiveKey::Hue(HueKey::Blue) => &["base16"],
+        PrimitiveKey::Hue(HueKey::Magenta) => &["base17"],
+        _ => &[],
+    }
+}
+
 impl Palette {
     pub fn primitive(&self, key: PrimitiveKey) -> Oklch {
         match key {
@@ -520,6 +543,17 @@ impl Palette {
     }
 
     pub fn set_primitive(&mut self, key: PrimitiveKey, value: Oklch) {
+        if self.primitive(key) == value {
+            return;
+        }
+        // These slots are derived from the token when nothing is imported, so an
+        // imported copy is stale once the token moves.
+        for slot in dependent_slots(key) {
+            self.passthrough.remove(*slot);
+        }
+        if key == PrimitiveKey::Neutral(NeutralKey::Bg) {
+            self.mode = Mode::of_canvas(value);
+        }
         match key {
             PrimitiveKey::Neutral(k) => self.neutral.set(k, value),
             PrimitiveKey::Text(k) => self.text.set(k, value),
@@ -647,12 +681,21 @@ pub fn syntax_role(key: SyntaxKey) -> &'static str {
         .unwrap_or("")
 }
 
+/// Below this OKLab distance two neutral steps read as the same surface.
+pub const LADDER_FLOOR: f64 = 0.012;
+
 /// Perceptual distance between consecutive steps; the ladder audit uses it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LadderStep {
     pub from: NeutralKey,
     pub to: NeutralKey,
     pub d: f64,
+}
+
+impl LadderStep {
+    pub fn pass(&self) -> bool {
+        self.d >= LADDER_FLOOR
+    }
 }
 
 pub fn delta_e_chain(colors: &[Oklch]) -> Vec<f64> {
@@ -749,6 +792,30 @@ mod tests {
         assert_eq!(flat[0].key, "bg");
         assert_eq!(flat[17].key, "accent");
         assert_eq!(flat[22].key, "syntax-keyword");
+    }
+
+    #[test]
+    fn the_mode_follows_the_canvas() {
+        let mut p = crate::presets::preset("Wana Dark").expect("preset");
+        let bg = PrimitiveKey::Neutral(NeutralKey::Bg);
+        p.set_primitive(bg, Oklch::new(0.95, 0.01, 80.0));
+        assert_eq!(p.mode, Mode::Light);
+        p.set_primitive(bg, Oklch::new(0.2, 0.01, 80.0));
+        assert_eq!(p.mode, Mode::Dark);
+    }
+
+    #[test]
+    fn editing_a_token_drops_only_the_slots_derived_from_it() {
+        let mut p = crate::presets::preset("Wana Dark").expect("preset");
+        for slot in ["base07", "base12", "base13"] {
+            p.passthrough.insert(slot.into(), "123456".into());
+        }
+        let red = PrimitiveKey::Hue(HueKey::Red);
+        p.set_primitive(red, p.primitive(red));
+        assert_eq!(p.passthrough.len(), 3, "a no-op edit keeps the import");
+        p.set_primitive(red, Oklch::new(0.5, 0.1, 30.0));
+        assert!(!p.passthrough.contains_key("base12"));
+        assert_eq!(p.passthrough.len(), 2);
     }
 
     #[test]

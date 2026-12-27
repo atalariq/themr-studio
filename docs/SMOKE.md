@@ -8,15 +8,20 @@ hand, and each one had to reconstruct its own evidence.
 
 ## When to run
 
-- Before tagging a release or deploying.
+CI runs it on every push and pull request against the build it just made, and a
+deploy waits for CI. Run it by hand to see a failure before pushing:
+
+- Before tagging a release.
 - After touching a preview scene, an export target, the share link, the theme
   chrome, or anything under `prefers-reduced-motion`.
 - After changing a dialog, a control label, or the heading structure.
 
 ## Prerequisites
 
-`trunk`, `agent-browser` with a Chromium install, `python3`. The script serves
-`crates/themr-studio/dist` with `python3 -m http.server`, so nothing else runs.
+`trunk`, `agent-browser` with a Chromium install, `python3`, `curl`. CI pins
+`agent-browser@0.45.1`; change that line in `ci.yml` when you move to another
+version. The script serves `crates/themr-studio/dist` (or `DIST`) with
+`python3 -m http.server`, so nothing else runs.
 
 ## Run
 
@@ -24,6 +29,7 @@ hand, and each one had to reconstruct its own evidence.
 scripts/smoke.sh                 # build, serve, check
 SKIP_BUILD=1 scripts/smoke.sh    # reuse the last dist/
 PORT=9000 scripts/smoke.sh       # when 8899 is taken
+SKIP_BUILD=1 DIST=/path/to/dist scripts/smoke.sh   # check a build made elsewhere
 ```
 
 It clears local storage first, so the run starts from the default preset with no
@@ -45,6 +51,16 @@ saved palettes, and it closes its browser session and server on exit.
 | ramp has every tone | All 15 tones render |
 | ramp assign is one undo | Assigning a tone moves the primitive, and one Undo restores it |
 | axe Ramp | axe-core finds nothing outside the colour-contrast rule in the ramp |
+| compare opens / closes | The Compare header button toggles the workspace |
+| compare has every row | All 17 primitives appear in the comparison |
+| pick is one undo | Picking a colour forks a draft, keeps focus on the button, and one Undo returns to the preset |
+| axe Compare | axe-core finds nothing outside the colour-contrast rule in Compare |
+| fusion opens / closes | The Fusion header button toggles the workspace |
+| fusion applies once | A second Apply gives the same colours instead of blending the result into itself |
+| axe Fusion | axe-core finds nothing outside the colour-contrast rule in Fusion |
+| edit forks a draft | Editing a preset stores a `<name> (WIP)` draft |
+| delete can be undone | Undo in the message restores a deleted draft |
+| backup brings a palette back | "Back up all" writes a `themr.backup/1` file, and restoring that file after a delete brings the palette back |
 | guide lists lessons | The Guide's Lessons section shows all nine chapters |
 | lesson tick is stored | Ticking an exercise persists in localStorage |
 | lesson opens its tool | A lesson's tool button closes the Guide and opens that workspace |
@@ -85,7 +101,18 @@ a heading order that skipped a level in the editor gutter.
   the share check reads the fragment from the address bar instead.
 - That an exported file loads in the tool it targets. Only that the text is what
   this repo intends.
+- Anything about another browser engine.
 - Anything about the live deploy. This serves `dist/` on localhost.
+
+Checked by hand for v0.8.0, on Linux:
+
+- tinty 0.35.0 applied the base16 and base24 export of all 29 presets, and the
+  tinted-shell and Alacritty themes it built held the exported colours.
+- Firefox 162 and WebKitGTK 2.54.3, with the headers from `_headers`: copy, share
+  link, download, backup and restore. Every check above also passed in Firefox,
+  except the axe and reduced-motion ones, which its driver cannot run; axe-core
+  loaded into the page found nothing in the eight scenes.
+- Not checked: Safari itself, a real phone, a screen reader.
 
 ## When a check fails
 

@@ -6,7 +6,7 @@ runs:
   steps:
     - name: Cache wasm-opt
       id: cache
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/.local/bin/wasm-opt
         key: binaryen-133-wasm-opt-linux-x64-v1
@@ -19,6 +19,7 @@ runs:
         curl -fsSL \
           https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz \
           -o /tmp/binaryen.tar.gz
+        echo "2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489  /tmp/binaryen.tar.gz" | sha256sum --check
         tar -xzf /tmp/binaryen.tar.gz -C /tmp binaryen-version_133/bin/wasm-opt
         mkdir -p "$HOME/.local/bin"
         install -m 755 /tmp/binaryen-version_133/bin/wasm-opt "$HOME/.local/bin/wasm-opt"

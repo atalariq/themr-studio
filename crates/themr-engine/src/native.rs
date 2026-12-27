@@ -3,7 +3,7 @@
 //! base16 cannot carry overlay/border or the semantic/syntax mappings. This
 //! format carries the whole `Palette`, versioned, so export -> import -> export
 //! is byte-identical. Unknown top-level keys are preserved on read and written
-//! back, which leaves room for a light/dark pair without a v2.
+//! back, which leaves room for new blocks without a v2.
 
 use std::fmt;
 
@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::import::{hex_digits, slot_name};
+use crate::map::primitive_keys;
 use crate::model::Palette;
 
 pub const SCHEMA_ID: &str = "themr.palette/1";
@@ -55,7 +57,79 @@ pub fn from_native_json(text: &str) -> Result<Palette, NativeError> {
     }
     let mut palette = doc.palette;
     palette.extra = doc.extra;
+    validate(&palette)?;
     Ok(palette)
+}
+
+/// A file, a share link and a bridge message all arrive through the reader
+/// above, so values no editor could produce stop here with their name, before
+/// they reach a style sheet or an export.
+fn validate(p: &Palette) -> Result<(), NativeError> {
+    let range = |name: &str, value: f64, min: f64, max: f64| {
+        if value.is_finite() && (min..=max).contains(&value) {
+            Ok(())
+        } else {
+            Err(NativeError(format!(
+                "{name} is {value}, expected {min} to {max}"
+            )))
+        }
+    };
+    let line = |name: &str, value: &str| {
+        if value.chars().count() <= 400 && !value.contains(char::is_control) {
+            Ok(())
+        } else {
+            Err(NativeError(format!(
+                "{name} must be one line of at most 400 characters"
+            )))
+        }
+    };
+
+    line("name", &p.name)?;
+    if let Some(author) = &p.author {
+        line("author", author)?;
+    }
+    for key in primitive_keys() {
+        let c = p.primitive(key);
+        let name = key.as_str();
+        // White converted from hex lands a hair above 1.
+        range(&format!("{name} lightness"), c.l, -1e-6, 1.0 + 1e-6)?;
+        range(&format!("{name} chroma"), c.c, 0.0, 0.5)?;
+        range(&format!("{name} hue"), c.h, -360.0, 360.0)?;
+    }
+
+    let t = &p.foundations.typography;
+    line("sans", &t.sans)?;
+    line("mono", &t.mono)?;
+    range("base size", t.base_size, 1.0, 200.0)?;
+    range("type scale", t.scale, 1.0, 4.0)?;
+    range("tight line height", t.leading_tight, 0.5, 5.0)?;
+    range("body line height", t.leading_body, 0.5, 5.0)?;
+    range("loose line height", t.leading_loose, 0.5, 5.0)?;
+    range("measure", t.measure, 1.0, 400.0)?;
+    for weight in t.weights {
+        range("font weight", f64::from(weight), 1.0, 1000.0)?;
+    }
+    for step in p.foundations.spacing.steps {
+        range("spacing step", step, 0.0, 2000.0)?;
+    }
+    let m = &p.foundations.motion;
+    range("fast duration", f64::from(m.fast_ms), 0.0, 10_000.0)?;
+    range("base duration", f64::from(m.base_ms), 0.0, 10_000.0)?;
+    line("easing", &m.easing)?;
+
+    for (slot, hex) in &p.passthrough {
+        if slot_name(slot).is_none() || hex_digits(hex).is_none() {
+            return Err(NativeError(format!(
+                "passthrough {slot} is not a hex colour"
+            )));
+        }
+    }
+    for (role, slot) in &p.slot_map {
+        if slot_name(slot).is_none() {
+            return Err(NativeError(format!("slot_map {role} names no base slot")));
+        }
+    }
+    Ok(())
 }
 
 pub fn is_native_json(text: &str) -> bool {
@@ -158,6 +232,27 @@ mod tests {
         let mut stripped = back;
         stripped.extra.clear();
         assert_eq!(stripped, p, "everything else is unchanged");
+    }
+
+    #[test]
+    fn impossible_values_are_refused_by_name() {
+        let good = preset("Wana Dark").unwrap();
+        let refused = |edit: fn(&mut Palette)| {
+            let mut p = good.clone();
+            edit(&mut p);
+            from_native_json(&to_native_json(&p)).unwrap_err().0
+        };
+        assert!(refused(|p| p.neutral.bg.l = 5.0).contains("bg lightness"));
+        assert!(refused(|p| p.hues.red.c = -3.0).contains("red chroma"));
+        assert!(refused(|p| p.foundations.typography.base_size = -5.0).contains("base size"));
+        assert!(refused(|p| p.foundations.typography.weights[0] = 65535).contains("weight"));
+        assert!(refused(|p| p.name = "two\nlines".into()).contains("name"));
+        assert!(
+            refused(|p| {
+                p.passthrough.insert("base11".into(), "\"; evil".into());
+            })
+            .contains("base11")
+        );
     }
 
     #[test]

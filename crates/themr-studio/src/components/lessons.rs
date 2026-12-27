@@ -89,7 +89,7 @@ pub const LESSONS: &[Lesson] = &[
         id: "apply",
         title: "7. Applying it",
         file: "07-applying-it.md",
-        summary: "base24 to the wana repo for dotfiles, DESIGN.md and PROMPT.md to the portfolio and blog, the logo recoloured from the final tokens. The test is recognition across every surface.",
+        summary: "The native file is the source and base24 feeds the dotfiles; DESIGN.md and PROMPT.md go to the portfolio and blog, and the logo is recoloured from the final tokens. The test is recognition across every surface.",
         exercise: "Export, regenerate, recolour the logo, and put DESIGN.md in each site repo.",
         tool: None,
     },

@@ -43,17 +43,31 @@ fn slug(s: &str) -> String {
     out
 }
 
+/// `nord-dark`, but not `wana-dark-dark`: the mode is added only when the name
+/// does not already say it. A name with no Latin letters still gets a stem.
+fn stem(p: &Palette) -> String {
+    let slug = slug(&p.name);
+    let mode = p.mode.as_str();
+    if slug.is_empty() {
+        format!("palette-{mode}")
+    } else if slug.split('-').any(|word| word == mode) {
+        slug
+    } else {
+        format!("{slug}-{mode}")
+    }
+}
+
 fn base16_name(p: &Palette) -> String {
-    format!("{}-{}.base16.yaml", slug(&p.name), p.mode.as_str())
+    format!("{}.base16.yaml", stem(p))
 }
 fn base24_name(p: &Palette) -> String {
-    format!("{}-{}.base24.yaml", slug(&p.name), p.mode.as_str())
+    format!("{}.base24.yaml", stem(p))
 }
 fn json_name(p: &Palette) -> String {
-    format!("{}-{}.base24.json", slug(&p.name), p.mode.as_str())
+    format!("{}.base24.json", stem(p))
 }
 fn native_name(p: &Palette) -> String {
-    format!("{}-{}.themr.json", slug(&p.name), p.mode.as_str())
+    format!("{}.themr.json", stem(p))
 }
 fn static_design(_: &Palette) -> String {
     "DESIGN.md".into()
@@ -172,6 +186,17 @@ mod tests {
             "rose-pine-dawn-light.base16.yaml"
         );
         assert_eq!(filename_for("design", &p).unwrap(), "DESIGN.md");
+        let wana = preset("Wana Dark").unwrap();
+        assert_eq!(
+            filename_for("base24", &wana).unwrap(),
+            "wana-dark.base24.yaml"
+        );
+        let mut unnamed = wana;
+        unnamed.name = "砂丘".into();
+        assert_eq!(
+            filename_for("native", &unnamed).unwrap(),
+            "palette-dark.themr.json"
+        );
     }
 
     #[test]

@@ -21,15 +21,6 @@ fn replace(url: &str) {
     }
 }
 
-/// A palette carried by the link, if the fragment holds one. The fragment is
-/// cleared either way, so a reload falls back to the working palette instead of
-/// offering the link payload again.
-pub fn read_fragment() -> Option<Palette> {
-    let hash = location()?.hash().ok()?;
-    let payload = hash.strip_prefix(KEY)?;
-    decode_palette(payload).ok()
-}
-
 /// Drop the fragment so a reload restores the working palette instead of
 /// offering the link payload again.
 pub fn clear_fragment() {
@@ -41,22 +32,28 @@ pub fn clear_fragment() {
     }
 }
 
-pub fn take_shared() -> Option<Palette> {
+/// The palette the link carries, if it carries one. The fragment is cleared
+/// either way; a payload that cannot be read is an error to show, because the
+/// person who opened the link expects a palette.
+pub fn take_shared() -> Option<Result<Palette, String>> {
     let hash = location()?.hash().ok()?;
-    if !hash.starts_with(KEY) {
-        return None;
-    }
-    let parsed = read_fragment();
+    let payload = hash.strip_prefix(KEY)?;
+    let parsed = decode_palette(payload).map_err(|e| format!("this link cannot be read: {e}"));
     clear_fragment();
-    parsed
+    Some(parsed)
 }
 
-/// Write the palette into the address and return the full link to copy.
-pub fn share_link(palette: &Palette) -> Option<String> {
-    let location = location()?;
-    let href = location.href().ok()?;
+/// Write the palette into the address and return the full link to copy. A link
+/// nobody could open is refused here, where there is still something to do.
+pub fn share_link(palette: &Palette) -> Result<String, String> {
+    let payload = encode_palette(palette);
+    decode_palette(&payload)
+        .map_err(|e| format!("this palette does not fit in a link ({e}); download it instead"))?;
+    let href = location()
+        .and_then(|l| l.href().ok())
+        .ok_or("could not read the address")?;
     let base = href.split('#').next().unwrap_or_default();
-    let url = format!("{base}{KEY}{}", encode_palette(palette));
+    let url = format!("{base}{KEY}{payload}");
     replace(&url);
-    Some(url)
+    Ok(url)
 }

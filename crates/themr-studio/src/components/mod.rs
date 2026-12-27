@@ -1,11 +1,15 @@
 pub mod checks;
 pub mod compare_workspace;
+pub mod export_card;
 pub mod fusion_workspace;
 pub mod guide;
 pub mod icon;
 pub mod lessons;
+pub mod library;
 pub mod live_panel;
+pub mod mapping;
 pub mod oklch_map;
+pub mod palette_options;
 pub mod preview;
 pub mod settings;
 pub mod token_editor;

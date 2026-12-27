@@ -61,10 +61,11 @@ them), and whether `0O`, `1lI` and `{}` are easy to tell apart.
 
 ## Wana today
 
-Wana's foundations use the system font stacks (`ui-sans-serif, system-ui …`), a
-1.25 scale, a 65-character measure and weights 400/500/700. That's sensible and
-fast to load, and it's exactly the "no decision" default from chapter 0b. The
-typography is where Wana can gain the most identity per minute spent.
+Wana's foundations use Inter for text and Fira Code for code, a 1.25 scale, a
+65-character measure and weights 400/500/700. Fira Code is a choice: it is the
+face you read in the terminal and the editor all day. Inter is the default named
+below, so it needs a written reason or a replacement. The body face is where
+Wana can gain the most identity per minute spent.
 
 ## The slop default here
 

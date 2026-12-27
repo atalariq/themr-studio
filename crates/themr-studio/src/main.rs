@@ -1,6 +1,8 @@
 mod app;
+mod backup;
 mod chrome;
 mod components;
+mod dom;
 mod live;
 mod role_help;
 mod share_link;

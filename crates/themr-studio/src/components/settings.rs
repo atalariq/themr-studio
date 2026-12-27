@@ -37,6 +37,12 @@ const PAIRINGS: &[(&str, &str, &str)] = &[
 ];
 
 const WEIGHTS: &[u16] = &[300, 400, 500, 600, 700, 800];
+const SCALES: &[(f64, &str)] = &[
+    (1.125, "tight"),
+    (1.2, "compact"),
+    (1.25, "classic"),
+    (1.333, "editorial"),
+];
 const EASINGS: [&str; 5] = ["ease", "ease-in", "ease-out", "ease-in-out", "linear"];
 
 #[component]
@@ -292,7 +298,6 @@ pub fn TypographyPanel(studio: Studio) -> impl IntoView {
                             <label class="field-row">
                                 <span>"Scale ratio"</span>
                                 <select
-                                    prop:value=move || format!("{:.3}", typography.get().scale)
                                     on:change=move |ev| {
                                         if let Ok(value) = event_target_value(&ev).parse::<f64>() {
                                             let mut next = typography.get_untracked();
@@ -301,10 +306,23 @@ pub fn TypographyPanel(studio: Studio) -> impl IntoView {
                                         }
                                     }
                                 >
-                                    <option value="1.125">"1.125 — tight"</option>
-                                    <option value="1.200">"1.200 — compact"</option>
-                                    <option value="1.250">"1.250 — classic"</option>
-                                    <option value="1.333">"1.333 — editorial"</option>
+                                    {SCALES.iter().map(|(scale, name)| {
+                                        let scale = *scale;
+                                        view! {
+                                            <option
+                                                value=scale.to_string()
+                                                prop:selected=move || typography.get().scale == scale
+                                            >{format!("{scale:.3} — {name}")}</option>
+                                        }
+                                    }).collect_view()}
+                                    {move || {
+                                        let scale = typography.get().scale;
+                                        (!SCALES.iter().any(|(known, _)| *known == scale)).then(|| view! {
+                                            <option value=scale.to_string() prop:selected=true>
+                                                {format!("{scale:.3} — from palette")}
+                                            </option>
+                                        })
+                                    }}
                                 </select>
                             </label>
                             <label class="field-row">
@@ -352,7 +370,6 @@ pub fn TypographyPanel(studio: Studio) -> impl IntoView {
                                     view! {
                                         <select
                                             aria-label=format!("Weight {}", i + 1)
-                                            prop:value=move || typography.get().weights[i].to_string()
                                             on:change=move |ev| {
                                                 if let Ok(value) = event_target_value(&ev).parse::<u16>() {
                                                     let mut next = typography.get_untracked();
@@ -363,8 +380,21 @@ pub fn TypographyPanel(studio: Studio) -> impl IntoView {
                                         >
                                             {WEIGHTS
                                                 .iter()
-                                                .map(|w| view! { <option value=w.to_string()>{w.to_string()}</option> })
+                                                .map(|w| view! {
+                                                    <option
+                                                        value=w.to_string()
+                                                        prop:selected=move || typography.get().weights[i] == *w
+                                                    >{w.to_string()}</option>
+                                                })
                                                 .collect_view()}
+                                            {move || {
+                                                let weight = typography.get().weights[i];
+                                                (!WEIGHTS.contains(&weight)).then(|| view! {
+                                                    <option value=weight.to_string() prop:selected=true>
+                                                        {weight.to_string()}
+                                                    </option>
+                                                })
+                                            }}
                                         </select>
                                     }
                                 })

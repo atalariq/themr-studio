@@ -28,8 +28,6 @@ slop is when several appear together and none of them were chosen.
 | Components | a card for everything, every list item the same weight | no hierarchy decision was made |
 | States | hover only; no focus-visible, empty, loading or error states | the happy path is all a prompt describes |
 
-The same thing happens in prose; see the `prose-edit` skill for that side.
-
 ## Why a design system prevents it
 
 | Slop cause | System countermeasure |

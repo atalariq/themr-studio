@@ -28,7 +28,8 @@ Neutrals are about 90% of the screen. Build them as a ladder of L:
 
 Rules of thumb:
 
-- **Keep the steps even**, and make adjacent steps differ by at least ΔE 0.02.
+- **Keep the steps even**, and make adjacent steps differ by at least ΔE
+  0.012, the floor the Checks panel uses. Aim for 0.02 or more.
 - **Use one tint for the whole ladder** (the same h, C between 0.005 and 0.03).
 - **Choose text last.** `text`, `muted` and `faint` are a second ladder that
   runs the opposite way, gated by contrast against `bg`.

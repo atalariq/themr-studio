@@ -1789,7 +1789,7 @@ dependencies = [
 
 [[package]]
 name = "themr-cli"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "clap",
  "rmcp",
@@ -1802,15 +1802,16 @@ dependencies = [
 
 [[package]]
 name = "themr-engine"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
+ "schemars",
  "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "themr-studio"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "js-sys",
  "leptos",

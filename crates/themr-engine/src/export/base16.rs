@@ -65,8 +65,8 @@ fn derived_base24(p: &Palette) -> Vec<(&'static str, String)> {
 
 /// A slot-mapped palette writes each named role into the exact slot it came
 /// from, then restores the slots no role claimed. That is what makes an
-/// imported Wana file export byte for byte; a generic palette has neither map
-/// and keeps its derived slots.
+/// imported scheme export byte for byte; a palette that was never imported has
+/// neither and keeps its derived slots.
 fn apply_slot_decisions(p: &Palette, slots: &mut [(&'static str, String)]) {
     for (role, slot) in &p.slot_map {
         if let (Some(value), Some(at)) = (role_hex(p, role), slot_index(slots, slot)) {
@@ -125,6 +125,11 @@ fn yaml_str(value: &str) -> String {
     out
 }
 
+/// The scheme's own credit, or the tool that made it.
+pub fn author(p: &Palette) -> &str {
+    p.author.as_deref().unwrap_or("themr studio")
+}
+
 fn scheme_yaml(
     system: &str,
     p: &Palette,
@@ -134,10 +139,11 @@ fn scheme_yaml(
     let mut out = String::new();
     out.push_str(&format!("system: \"{system}\"\n"));
     out.push_str(&format!("name: {}\n", yaml_str(&p.name)));
-    out.push_str("author: \"themr studio\"\n");
+    out.push_str(&format!("author: {}\n", yaml_str(author(p))));
     out.push_str(&format!("variant: \"{}\"\n", p.mode.as_str()));
+    out.push_str("palette:\n");
     for (key, value) in slots {
-        out.push_str(&format!("{key}: {}\n", yaml_str(value)));
+        out.push_str(&format!("  {key}: {}\n", yaml_str(value)));
     }
     if with_slot_map && !p.slot_map.is_empty() {
         out.push_str("slot_map:\n");
@@ -150,7 +156,7 @@ fn scheme_yaml(
 
 pub fn base16_yaml(p: &Palette) -> String {
     let slots = base16_slots(p);
-    // base16 consumers read a flat map of sixteen keys; the slot map only
+    // base16 consumers read exactly sixteen keys; the slot map only
     // rides along in base24, where themr owns both ends of the round trip.
     scheme_yaml("base16", p, &slots, false)
 }
@@ -244,7 +250,8 @@ mod tests {
         let yaml = base16_yaml(&p);
         assert!(yaml.contains("system: \"base16\""));
         assert!(yaml.contains("variant: \"dark\""));
-        assert_eq!(yaml.lines().filter(|l| l.starts_with("base")).count(), 16);
+        assert!(yaml.contains("\npalette:\n  base00: "));
+        assert_eq!(yaml.lines().filter(|l| l.starts_with("  base")).count(), 16);
     }
 
     #[test]
@@ -272,7 +279,7 @@ mod tests {
         assert_eq!(
             base24_yaml(&p)
                 .lines()
-                .filter(|l| l.starts_with("base"))
+                .filter(|l| l.starts_with("  base"))
                 .count(),
             24
         );

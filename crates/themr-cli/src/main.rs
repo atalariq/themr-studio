@@ -18,11 +18,14 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand};
 use themr_engine::{
     DEFAULT_PRESET, FusionSource, HueKey, NeutralKey, Oklch, Palette, SemanticKey, SyntaxKey,
-    TextKey, format_oklch, oklch_to_hex,
+    TextKey, format_oklch, live::palette_from_value, oklch_to_hex, to_native_json,
 };
 
-use bridge::{BridgeClient, BridgeServer};
-use tools::{AuditReport, CompareReport, FixOutcome, FuseReport, ImportFormat, ToolError};
+use bridge::{BridgeClient, BridgeConfig, BridgeServer};
+use tools::{
+    AuditReport, CompareReport, FixAllReport, FixOutcome, FuseReport, ImportFormat,
+    MultiCompareReport, ToolError,
+};
 
 #[derive(Parser)]
 #[command(
@@ -55,7 +58,8 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Check a palette and list the number and the fix for every failure
+    /// Check a palette and list the number and the fix for every failure.
+    /// Exits 1 when a check fails, so it can gate a script
     Audit {
         #[command(flatten)]
         source: PaletteSource,
@@ -63,13 +67,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Apply one named check fix and print the corrected native palette
+    /// Apply one named check fix, or all of them, and print the native palette
     Fix {
         #[command(flatten)]
         source: PaletteSource,
         /// A failing check row (`text/bg`, `syntax-keyword`) or primitive (`red`)
-        #[arg(long, value_name = "CHECK")]
-        check: String,
+        #[arg(long, value_name = "CHECK", required_unless_present = "all")]
+        check: Option<String>,
+        /// Apply every available fix
+        #[arg(long, conflicts_with = "check")]
+        all: bool,
     },
     /// Render a palette for one export target
     Export {
@@ -91,14 +98,12 @@ enum Command {
         #[arg(value_name = "FILE", default_value = "-")]
         file: String,
     },
-    /// Diff two palettes over the 24 base24 slots
+    /// Diff two palettes over the 24 base24 slots, or measure up to five
+    /// others against the first over the 17 primitives
     Compare {
-        /// Left palette: preset name or native palette file
-        #[arg(value_name = "LEFT")]
-        left: String,
-        /// Right palette: preset name or native palette file
-        #[arg(value_name = "RIGHT")]
-        right: String,
+        /// 2 to 6 palettes: preset names or native palette files
+        #[arg(value_name = "PALETTE", num_args = 2..=6, required = true)]
+        palettes: Vec<String>,
         /// Machine-readable output
         #[arg(long)]
         json: bool,
@@ -138,9 +143,13 @@ enum Command {
         /// Agent token for `themr mcp` clients (generated randomly if omitted)
         #[arg(long = "agent-token", alias = "token", value_name = "TOKEN")]
         agent_token: Option<String>,
-        /// Optional native JSON file to load on start and write atomically on updates
+        /// Native JSON file to load on start and write on updates; the original
+        /// is kept as `<PATH>.bak` before the first write
         #[arg(long, value_name = "PATH")]
         file: Option<PathBuf>,
+        /// Another origin a self-hosted Studio connects from (repeatable)
+        #[arg(long = "origin", value_name = "URL")]
+        origins: Vec<String>,
     },
     /// Run the MCP server on stdio
     Mcp {
@@ -193,7 +202,7 @@ fn read_palette(path: &str) -> Result<Palette, ToolError> {
 
 fn main() -> ExitCode {
     match run(Cli::parse()) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("themr: {error}");
             ExitCode::FAILURE
@@ -201,8 +210,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Result<(), ToolError> {
-    match cli.command {
+fn run(cli: Cli) -> Result<ExitCode, ToolError> {
+    let printed = match cli.command {
         Command::List { json } => {
             let list = tools::list_presets();
             if json {
@@ -225,7 +234,7 @@ fn run(cli: Cli) -> Result<(), ToolError> {
                 None => tools::resolve_palette(preset.as_deref().unwrap_or(DEFAULT_PRESET))?,
             };
             if json {
-                print_json(&tools::native_value(&palette)?)
+                write_stdout(&to_native_json(&palette))
             } else {
                 write_stdout(&show_human(&palette))
             }
@@ -233,15 +242,29 @@ fn run(cli: Cli) -> Result<(), ToolError> {
         Command::Audit { source, json } => {
             let report = tools::audit_report(&source.resolve()?);
             if json {
-                print_json(&report)
+                print_json(&report)?;
             } else {
-                write_stdout(&audit_human(&report))
+                write_stdout(&audit_human(&report))?;
             }
+            if report.failures > 0 {
+                return Ok(ExitCode::FAILURE);
+            }
+            Ok(())
         }
-        Command::Fix { source, check } => {
-            let outcome = tools::fix_outcome(&source.resolve()?, &check)?;
-            write_stdout(&to_json(&outcome.palette)?)?;
-            eprintln!("{}", fix_human(&outcome));
+        Command::Fix { source, check, .. } => {
+            let palette = source.resolve()?;
+            match check {
+                Some(check) => {
+                    let outcome = tools::fix_outcome(&palette, &check)?;
+                    write_stdout(&native_text(&outcome.palette)?)?;
+                    eprintln!("{}", fix_human(&outcome));
+                }
+                None => {
+                    let (fixed, report) = tools::fix_everything(&palette);
+                    write_stdout(&to_native_json(&fixed))?;
+                    eprintln!("{}", fix_all_human(&report));
+                }
+            }
             Ok(())
         }
         Command::Export {
@@ -254,16 +277,27 @@ fn run(cli: Cli) -> Result<(), ToolError> {
         }
         Command::Import { format, file } => {
             let text = read_input(&file)?;
-            print_json(&tools::import_palette(format, &text)?)
+            write_stdout(&native_text(&tools::import_palette(format, &text)?)?)
         }
-        Command::Compare { left, right, json } => {
-            let left = resolve_reference(&left)?;
-            let right = resolve_reference(&right)?;
-            let report = tools::compare_report(&left, &right);
-            if json {
-                print_json(&report)
+        Command::Compare { palettes, json } => {
+            let palettes = palettes
+                .iter()
+                .map(|p| resolve_reference(p))
+                .collect::<Result<Vec<_>, _>>()?;
+            if let [left, right] = palettes.as_slice() {
+                let report = tools::compare_report(left, right);
+                if json {
+                    print_json(&report)
+                } else {
+                    write_stdout(&compare_human(&report))
+                }
             } else {
-                write_stdout(&compare_human(&report))
+                let report = tools::compare_report_multi(&palettes)?;
+                if json {
+                    print_json(&report)
+                } else {
+                    write_stdout(&compare_multi_human(&report))
+                }
             }
         }
         Command::Fuse {
@@ -302,7 +336,7 @@ fn run(cli: Cli) -> Result<(), ToolError> {
             if json {
                 print_json(&report)
             } else {
-                write_stdout(&to_json(&report.palette)?)?;
+                write_stdout(&native_text(&report.palette)?)?;
                 eprintln!("{}", fuse_human(&report));
                 Ok(())
             }
@@ -312,14 +346,21 @@ fn run(cli: Cli) -> Result<(), ToolError> {
             owner_token,
             agent_token,
             file,
+            origins,
         } => {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .map_err(|error| ToolError::new(format!("cannot start the runtime: {error}")))?;
             runtime.block_on(async move {
-                let server =
-                    BridgeServer::bind(port, owner_token, agent_token, file.clone()).await?;
+                let server = BridgeServer::bind(BridgeConfig {
+                    port,
+                    owner_token,
+                    agent_token,
+                    file: file.clone(),
+                    origins: origins.clone(),
+                })
+                .await?;
                 let url = server.url();
                 let owner_tok = server.owner_token().to_string();
                 let agent_tok = server.agent_token().to_string();
@@ -328,6 +369,10 @@ fn run(cli: Cli) -> Result<(), ToolError> {
                 eprintln!("  agent token: {agent_tok}");
                 if let Some(path) = &file {
                     eprintln!("  file:        {}", path.display());
+                }
+                for origin in &origins {
+                    let origin = origin.trim_end_matches('/');
+                    eprintln!("  self-hosted: {origin}/#bridge={url}&token={owner_tok}");
                 }
                 eprintln!("  studio:      http://127.0.0.1:5173/#bridge={url}&token={owner_tok}");
                 eprintln!(
@@ -368,7 +413,16 @@ fn run(cli: Cli) -> Result<(), ToolError> {
                 .block_on(mcp::serve_stdio(client))
                 .map_err(ToolError::new)
         }
-    }
+    };
+    printed.map(|()| ExitCode::SUCCESS)
+}
+
+/// A palette on stdout is the same document the `native` target writes, key
+/// order included, so `show`, `fix`, `import` and `export` diff cleanly.
+fn native_text(value: &serde_json::Value) -> Result<String, ToolError> {
+    palette_from_value(value)
+        .map(|palette| to_native_json(&palette))
+        .map_err(|error| ToolError::new(error.to_string()))
 }
 
 /// Split `<preset_or_file>[:weight]` only when the trailing suffix parses as a float.
@@ -485,11 +539,13 @@ fn audit_human(report: &AuditReport) -> String {
                 "       fix {} {} -> {}{}\n",
                 fix.kind,
                 fix.primitive,
-                fix.to,
+                format_args!("{:.3}", fix.to),
                 fix.ratio
                     .map(|ratio| format!(" (ratio {ratio:.2})"))
                     .unwrap_or_default()
             ));
+        } else if !check.pass {
+            out.push_str("       no single move clears this; both colours are mid-tones\n");
         }
     }
     out.push_str("\nladder\n");
@@ -536,6 +592,18 @@ fn fix_human(outcome: &FixOutcome) -> String {
     )
 }
 
+fn fix_all_human(report: &FixAllReport) -> String {
+    let cleared = if report.cleared.is_empty() {
+        "nothing to fix".to_string()
+    } else {
+        format!("fixed {}", report.cleared.join(", "))
+    };
+    format!(
+        "{cleared}; failures {} -> {}",
+        report.failures_before, report.failures_after
+    )
+}
+
 fn fuse_human(report: &FuseReport) -> String {
     let name = report.palette["name"].as_str().unwrap_or("Fused");
     let mut parts = vec![format!(
@@ -564,6 +632,33 @@ fn compare_human(report: &CompareReport) -> String {
             "  {:<8} {:<9} -> {}\n",
             diff.slot, diff.left, diff.right
         ));
+    }
+    out
+}
+
+fn compare_multi_human(report: &MultiCompareReport) -> String {
+    let mut out = format!(
+        "{:<26} {:<6} {:>5} {:>8} {:>9} {:>8}\n",
+        "palette", "mode", "fails", "text/bg", "accent/bg", "mean dE"
+    );
+    for p in &report.palettes {
+        out.push_str(&format!(
+            "{:<26} {:<6} {:>5} {:>7.2}:1 {:>7.2}:1 {:>8.3}\n",
+            p.name,
+            p.mode,
+            p.fail_count,
+            p.text_bg_ratio,
+            p.accent_bg_ratio,
+            p.mean_delta_from_primary
+        ));
+    }
+    out.push_str("\nprimitives (hex, dE from the first)\n");
+    for row in &report.rows {
+        out.push_str(&format!("  {:<8}", row.key));
+        for cell in &row.cells {
+            out.push_str(&format!(" {} {:.3}", cell.hex, cell.delta_e_from_primary));
+        }
+        out.push('\n');
     }
     out
 }

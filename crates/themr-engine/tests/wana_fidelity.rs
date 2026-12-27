@@ -1,7 +1,8 @@
 //! Wana is a slot-mapped scheme: its `slot_map:` block names the exact base
 //! slot behind each token, so an imported Wana file must export unchanged.
 //!
-//! Without the map the generic reading wins and ten slots drift: 06, 07, 10-17.
+//! The values are a frozen third-party-style fixture, not the shipped Wana
+//! presets, which are authored in OKLCH and carry no slot map.
 
 use themr_engine::color::oklch_to_hex;
 use themr_engine::export::base16::{base16_yaml, base24_slots, base24_yaml};
@@ -88,11 +89,11 @@ fn slot_mapped_import_exports_every_slot_exactly() {
     let yaml = base24_yaml(&wana());
     let wrong: Vec<String> = WANA_DARK
         .iter()
-        .filter(|(slot, hex)| !yaml.lines().any(|l| l == format!("{slot}: \"{hex}\"")))
+        .filter(|(slot, hex)| !yaml.lines().any(|l| l == format!("  {slot}: \"{hex}\"")))
         .map(|(slot, hex)| {
             let got = yaml
                 .lines()
-                .find(|l| l.starts_with(&format!("{slot}:")))
+                .find(|l| l.trim_start().starts_with(&format!("{slot}:")))
                 .unwrap_or("<missing>");
             format!("{slot}: want {hex}, got {got}")
         })
@@ -157,17 +158,21 @@ fn the_base24_export_carries_the_slot_map_back() {
 }
 
 #[test]
-fn base16_stays_flat() {
+fn base16_carries_no_slot_map() {
     let yaml = base16_yaml(&wana());
     assert!(!yaml.contains("slot_map"), "{yaml}");
-    assert_eq!(yaml.lines().filter(|l| l.starts_with("base")).count(), 16);
+    assert_eq!(yaml.lines().filter(|l| l.starts_with("  base")).count(), 16);
 }
 
 #[test]
 fn a_scheme_without_a_map_keeps_the_generic_reading() {
     let p = import_scheme(&wana_yaml(false), Some("Wana Dark")).expect("imports");
     assert!(p.slot_map.is_empty());
-    assert!(p.passthrough.is_empty());
+    assert_eq!(
+        p.passthrough.len(),
+        10,
+        "06, 07 and 10-17 keep the file's values"
+    );
     assert_eq!(hex_of(&p, "bg_dim"), "32302f");
     assert_eq!(hex_of(&p, "surface"), "3c3836");
     assert_eq!(hex_of(&p, "muted"), "bdae93");

@@ -102,7 +102,7 @@ fn export_base24_starts_with_the_system_header() {
     assert_success(&output);
     let yaml = stdout_of(&output);
     assert!(yaml.starts_with("system: \"base24\""), "{yaml}");
-    assert!(yaml.contains("base00: \"232c2f\"\n"), "{yaml}");
+    assert!(yaml.contains("  base00: \"232c2f\"\n"), "{yaml}");
     assert!(yaml.contains("base05: \"e5d4b5\"\n"), "{yaml}");
 }
 
@@ -191,6 +191,45 @@ fn compare_lists_only_the_slots_that_differ() {
 }
 
 #[test]
+fn audit_exits_one_when_a_check_fails() {
+    assert_success(&themr(&["audit", "--preset", "wana dark"]));
+    let failing = themr(&["audit", "--preset", "Solarized Dark", "--json"]);
+    assert_eq!(failing.status.code(), Some(1));
+    let value: Value = serde_json::from_str(&stdout_of(&failing)).expect("the report still prints");
+    assert!(value["failures"].as_u64().unwrap() > 0);
+}
+
+#[test]
+fn fix_all_leaves_nothing_failing() {
+    let source = themr(&["show", "Solarized Dark", "--json"]);
+    let fixed = themr_with_stdin(&["fix", "--all", "--native", "-"], &stdout_of(&source));
+    assert_success(&fixed);
+    let audit = themr_with_stdin(&["audit", "--native", "-"], &stdout_of(&fixed));
+    assert_success(&audit);
+}
+
+#[test]
+fn show_import_and_export_print_the_same_bytes() {
+    let show = stdout_of(&themr(&["show", "Nord", "--json"]));
+    let export = stdout_of(&themr(&[
+        "export", "--target", "native", "--preset", "Nord",
+    ]));
+    assert_eq!(show, export);
+    let import = themr_with_stdin(&["import", "--format", "native"], &show);
+    assert_eq!(stdout_of(&import), show);
+}
+
+#[test]
+fn compare_takes_up_to_six_palettes() {
+    let output = themr(&["compare", "Nord", "Dracula", "Wana Dark", "--json"]);
+    assert_success(&output);
+    let value: Value = serde_json::from_str(&stdout_of(&output)).expect("compare JSON");
+    assert_eq!(value["palettes"].as_array().unwrap().len(), 3);
+    assert_eq!(value["rows"].as_array().unwrap().len(), 17);
+    assert!(!themr(&["compare", "Nord"]).status.success());
+}
+
+#[test]
 fn a_closed_stdout_is_not_a_panic() {
     let mut child = Command::new(EXE)
         .arg("list")
@@ -249,4 +288,158 @@ fn fuse_prints_native_json_and_supports_report_flag() {
     let report: Value = serde_json::from_str(&stdout_of(&report_out)).expect("fusion report JSON");
     assert_eq!(report["palette"]["schema"], "themr.palette/1");
     assert_eq!(report["failuresAfter"], 0);
+}
+
+/// The surface `docs/STABILITY.md` promises to scripts. Adding a line here is
+/// fine; removing or renaming one needs a new major version.
+const FLAGS: [(&str, &[&str]); 10] = [
+    ("list", &["--json"]),
+    ("show", &["--native", "--json"]),
+    ("audit", &["--preset", "--native", "--json"]),
+    ("fix", &["--preset", "--native", "--check", "--all"]),
+    ("export", &["--preset", "--native", "--target", "--notes"]),
+    ("import", &["--format"]),
+    ("compare", &["--json"]),
+    (
+        "fuse",
+        &[
+            "--source",
+            "--name",
+            "--auto-fit",
+            "--foundations-from",
+            "--mappings-from",
+            "--lock",
+            "--json",
+        ],
+    ),
+    (
+        "bridge",
+        &[
+            "--port",
+            "--owner-token",
+            "--agent-token",
+            "--file",
+            "--origin",
+        ],
+    ),
+    ("mcp", &["--bridge", "--token", "--agent"]),
+];
+
+#[test]
+fn the_promised_commands_and_flags_exist() {
+    for (command, flags) in FLAGS {
+        let output = themr(&[command, "--help"]);
+        assert_success(&output);
+        let help = stdout_of(&output);
+        let known: Vec<&str> = help
+            .split_whitespace()
+            .filter(|word| word.starts_with("--"))
+            .collect();
+        for flag in flags {
+            assert!(known.contains(flag), "{command} lost {flag}: {known:?}");
+        }
+    }
+}
+
+/// The first record behind each path, so a list is checked by its first item.
+fn has_path(value: &Value, path: &str) -> bool {
+    path.split('.')
+        .try_fold(value, |at, key| match at {
+            Value::Array(items) => items.first()?.get(key),
+            other => other.get(key),
+        })
+        .is_some()
+}
+
+#[test]
+fn the_promised_json_keys_exist() {
+    let cases: [(&[&str], &[&str]); 5] = [
+        (
+            &["list", "--json"],
+            &["count", "presets.name", "presets.mode"],
+        ),
+        (
+            &["audit", "--preset", "Solarized Dark", "--json"],
+            &[
+                "palette",
+                "mode",
+                "failures",
+                "warnings",
+                "gamut",
+                "checks.name",
+                "checks.pass",
+                "checks.ratio",
+                "checks.floor",
+                "checks.grade",
+                "checks.fg",
+                "checks.bg",
+                "checks.fix",
+                "ladder.from",
+                "ladder.to",
+                "ladder.deltaE",
+                "ladder.pass",
+            ],
+        ),
+        (
+            &["compare", "Nord", "Dracula", "--json"],
+            &[
+                "left",
+                "right",
+                "slots",
+                "changed",
+                "diffs.slot",
+                "diffs.left",
+                "diffs.right",
+            ],
+        ),
+        (
+            &["compare", "Nord", "Dracula", "Wana Dark", "--json"],
+            &[
+                "palettes.name",
+                "palettes.mode",
+                "palettes.failCount",
+                "palettes.totalChecks",
+                "palettes.worstRatio",
+                "palettes.meanDeltaFromPrimary",
+                "rows.key",
+                "rows.group",
+                "rows.cells.hex",
+                "rows.cells.oklch",
+                "rows.cells.deltaEFromPrimary",
+            ],
+        ),
+        (
+            &["fuse", "--source", "Nord", "--source", "Dracula", "--json"],
+            &[
+                "palette.schema",
+                "failuresAfter",
+                "clampedPrimitives",
+                "autoFixedChecks",
+                "warnings",
+            ],
+        ),
+    ];
+    for (args, paths) in cases {
+        let text = stdout_of(&themr(args));
+        let value: Value = serde_json::from_str(&text).expect("JSON output");
+        for path in paths {
+            assert!(has_path(&value, path), "{args:?} lost {path}: {text}");
+        }
+    }
+}
+
+/// Status 1 with a report is a palette that fails; status 1 with an empty
+/// stdout is a command that could not do its work; 2 is a wrong command line.
+#[test]
+fn the_promised_exit_statuses_hold() {
+    let failing = themr(&["audit", "--preset", "Solarized Dark"]);
+    assert_eq!(failing.status.code(), Some(1));
+    assert!(!failing.stdout.is_empty());
+
+    let unknown = themr(&["audit", "--preset", "no such palette"]);
+    assert_eq!(unknown.status.code(), Some(1));
+    assert!(unknown.stdout.is_empty());
+    assert!(!unknown.stderr.is_empty());
+
+    assert_eq!(themr(&["audit", "--no-such-flag"]).status.code(), Some(2));
 }

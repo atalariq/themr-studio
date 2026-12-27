@@ -9,6 +9,10 @@ use crate::components::icon::Icon;
 use crate::role_help;
 use crate::state::Studio;
 
+/// A little past the most chroma any sRGB colour has (magenta, 0.322), so every
+/// colour a screen can show is on the slider.
+pub const C_SLIDER_MAX: &str = "0.33";
+
 /// A partial hex is not a mistake yet: `#7a` still becomes valid.
 fn typing_error(value: &str) -> Option<&'static str> {
     let trimmed = value.trim();
@@ -74,7 +78,7 @@ pub fn TokenEditor(
     let set_h = move |ev| {
         if let Ok(v) = event_target_value(&ev).parse::<f64>() {
             let c = color.get_untracked();
-            studio.set_primitive(key, Oklch::new(c.l, c.c, v.rem_euclid(360.0)));
+            studio.set_primitive(key, Oklch::new(c.l, c.c, v));
         }
     };
     let commit = move |_| studio.commit_drag();
@@ -153,7 +157,7 @@ pub fn TokenEditor(
                     class="tok-role"
                     title=format!("What is {label} for?")
                     aria-expanded=move || help_open.get().to_string()
-                    aria-controls=help_id.get_value()
+                    aria-controls=move || help_open.get().then(|| help_id.get_value())
                     on:click=move |_| help_open.update(|value| *value = !*value)
                 >{role}</button>
                 <input
@@ -181,10 +185,10 @@ pub fn TokenEditor(
                     <span class="tok-caret"><Icon name="chevron-down"/></span>
                 </button>
             </div>
+            <p class="tok-error" id=error_id.clone() role="status">
+                {move || error.get().unwrap_or_default()}
+            </p>
             <Show when=move || open.get()>
-                <p class="tok-error" id=error_id.clone() role="status">
-                    {move || error.get().unwrap_or_default()}
-                </p>
                 <div class="sliders">
                     <label>
                         <span class="ch">"L"</span>
@@ -201,7 +205,7 @@ pub fn TokenEditor(
                     <label>
                         <span class="ch">"C"</span>
                         <input
-                            type="range" min="0" max="0.3" step="0.001"
+                            type="range" min="0" max=C_SLIDER_MAX step="0.001"
                             aria-label=format!("{label} chroma")
                             aria-valuetext=move || format!("{:.3}", color.get().c)
                             prop:value=move || color.get().c.to_string()
@@ -213,7 +217,7 @@ pub fn TokenEditor(
                     <label>
                         <span class="ch">"H"</span>
                         <input
-                            type="range" min="0" max="360" step="1"
+                            type="range" min="0" max="359" step="1"
                             aria-label=format!("{label} hue")
                             aria-valuetext=move || format!("{:.0} degrees", color.get().h)
                             prop:value=move || color.get().h.to_string()
@@ -224,18 +228,18 @@ pub fn TokenEditor(
                     </label>
                 </div>
                 <p class="tok-spec">{move || spec.get()}</p>
-                {help.map(|h| {
-                    view! {
-                        <Show when=move || help_open.get()>
-                            <div class="token-help-body" id=help_id.get_value()>
-                                <p>{h.purpose}</p>
-                                <p><strong>"Used in"</strong> " " {h.used_in}</p>
-                                <p><strong>"Exports"</strong> " " {h.exports}</p>
-                            </div>
-                        </Show>
-                    }
-                })}
             </Show>
+            {help.map(|h| {
+                view! {
+                    <Show when=move || help_open.get()>
+                        <div class="token-help-body" id=help_id.get_value()>
+                            <p>{h.purpose}</p>
+                            <p><strong>"Used in"</strong> " " {h.used_in}</p>
+                            <p><strong>"Exports"</strong> " " {h.exports}</p>
+                        </div>
+                    </Show>
+                }
+            })}
         </div>
     }
 }

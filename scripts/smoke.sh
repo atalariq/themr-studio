@@ -2,9 +2,9 @@
 # Repeatable browser smoke for themr studio.
 #
 # Runs the release build against a real Chromium and checks the things that only
-# exist at runtime: the eight preview scenes, the export select, reload
-# behaviour, the share link round-trip, accessible names, axe-core, and the two
-# reduced-motion states. Deterministic: it clears local storage first, and the
+# exist at runtime: the eight preview scenes, the workspaces, drafts and undo, backup,
+# the export select, reload behaviour, the share link round-trip, accessible
+# names, axe-core, and the two reduced-motion states. Deterministic: it clears local storage first, and the
 # share check drives its own reloads.
 #
 # What this cannot prove, and does not pretend to: that the colours look right,
@@ -15,8 +15,9 @@
 #   scripts/smoke.sh                 # build, serve, run
 #   SKIP_BUILD=1 scripts/smoke.sh    # reuse the last dist/
 #   PORT=9000 scripts/smoke.sh
+#   SKIP_BUILD=1 DIST=/some/dist scripts/smoke.sh
 #
-# Requires: trunk, agent-browser with a Chromium install, python3.
+# Requires: trunk, agent-browser with a Chromium install, python3, curl.
 # Exit status is 0 only when every check passes.
 
 set -uo pipefail
@@ -25,7 +26,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${PORT:-8899}"
 SESSION="${SESSION:-themr-smoke}"
 URL="http://127.0.0.1:${PORT}/"
-DIST="$ROOT/crates/themr-studio/dist"
+DIST="${DIST:-$ROOT/crates/themr-studio/dist}"
 LOG="${TMPDIR:-/tmp}/themr-smoke-server.log"
 
 pass=0
@@ -46,9 +47,18 @@ js() { # Run JavaScript in the pinned tab and print the raw value.
     agent-browser --session "$SESSION" eval "$1" 2>/dev/null | tail -1 | sed -e 's/^"//' -e 's/"$//'
 }
 
+ready() { # Wait until the app has mounted; a CI runner needs longer than a desktop.
+    for _ in $(seq 50); do
+        [ "$(js 'String(!!document.querySelector("#preset"))')" = "true" ] && return
+        sleep 0.2
+    done
+    printf 'the app did not mount within 10 s\n'
+    exit 1
+}
+
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
     printf 'building release\n'
-    ( cd "$ROOT/crates/themr-studio" && trunk build --release >/dev/null ) || {
+    ( cd "$ROOT/crates/themr-studio" && trunk build --release --locked >/dev/null ) || {
         printf 'build failed\n'
         exit 1
     }
@@ -63,18 +73,23 @@ cleanup() {
     agent-browser --session "$SESSION" close >/dev/null 2>&1
 }
 trap cleanup EXIT
-sleep 1
+for _ in $(seq 50); do
+    curl -fs -o /dev/null "$URL" && break
+    sleep 0.1
+done
 
-agent-browser --session "$SESSION" --pin-tab open "$URL" >/dev/null 2>&1 || {
-    printf 'could not open %s (port %s busy? see %s)\n' "$URL" "$PORT" "$LOG"
+opened="$(agent-browser --session "$SESSION" --pin-tab open "$URL" 2>&1)" || {
+    printf '%s\ncould not open %s (port %s busy? see %s)\n' "$opened" "$URL" "$PORT" "$LOG"
     exit 1
 }
+
+ready
 
 printf '\nworkbench\n'
 # Deterministic starting point: default preset, no saved palettes, no welcome.
 js '(() => { localStorage.clear(); return "cleared"; })()' >/dev/null
 agent-browser --session "$SESSION" reload >/dev/null 2>&1
-sleep 1
+ready
 js '(() => { const b = [...document.querySelectorAll("button")].find(x => x.textContent.trim() === "Start with the studio"); if (b) b.click(); return "dismissed"; })()' >/dev/null
 sleep 1
 
@@ -131,6 +146,32 @@ check "ramp assign is one undo" "true" \
 check "axe Ramp" "0" "$(ws_axe)"
 check "ramp closes" "false" "$(ws_open Ramp ramp-workspace)"
 
+check "compare opens" "true" "$(ws_open Compare compare-workspace)"
+check "compare has every row" "17" \
+    "$(js 'String(document.querySelectorAll(".compare-matrix tbody tr").length)')"
+check "pick is one undo" "true" \
+    "$(js '(async () => { const wait = () => new Promise(r => setTimeout(r, 300)); const name = () => document.querySelector("#preset").value; localStorage.removeItem("themr.studio.drafts.v1"); window.dispatchEvent(new Event("storage")); const before = name(); const pick = document.querySelector(".compare-matrix tbody button"); pick.focus(); pick.click(); await wait(); const forked = name() === before + " (WIP)" && document.activeElement === pick; [...document.querySelectorAll("header button")].find(b => b.textContent.trim() === "Undo").click(); await wait(); return String(forked && name() === before); })()')"
+check "axe Compare" "0" "$(ws_axe)"
+check "compare closes" "false" "$(ws_open Compare compare-workspace)"
+check "fusion opens" "true" "$(ws_open Fusion fusion-workspace)"
+check "fusion applies once" "true" \
+    "$(js '(async () => { const wait = () => new Promise(r => setTimeout(r, 300)); const press = t => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === t).click(); const colours = () => { const p = JSON.parse(localStorage.getItem("themr.studio.current.v1")); return JSON.stringify([p.neutral, p.text, p.hues]); }; press("Apply to active palette"); await wait(); const once = colours(); press("Apply to active palette"); await wait(); const same = colours() === once; press("Undo"); await wait(); return String(same && colours() !== once); })()')"
+check "axe Fusion" "0" "$(ws_axe)"
+check "fusion closes" "false" "$(ws_open Fusion fusion-workspace)"
+
+printf '\ndrafts\n'
+check "edit forks a draft" "Wana Dark (WIP)" \
+    "$(js '(async () => { localStorage.removeItem("themr.studio.drafts.v1"); window.dispatchEvent(new Event("storage")); const e = document.querySelector("input[aria-label=\"red lightness\"]"); e.value = "50"; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return Object.keys(JSON.parse(localStorage.getItem("themr.studio.drafts.v1"))).join(); })()')"
+check "delete can be undone" "true" \
+    "$(js '(async () => { const wait = () => new Promise(r => setTimeout(r, 300)); const list = () => Object.keys(JSON.parse(localStorage.getItem("themr.studio.drafts.v1"))).join(); document.querySelector("[aria-label=\"Delete Wana Dark (WIP)\"]").click(); await wait(); const gone = list() === ""; [...document.querySelectorAll(".toast button")].find(b => b.textContent.trim() === "Undo").click(); await wait(); return String(gone && list() === "Wana Dark (WIP)"); })()')"
+js '(async () => { [...document.querySelectorAll("header button")].find(b => b.textContent.trim() === "Undo").click(); await new Promise(r => setTimeout(r, 300)); return "back"; })()' >/dev/null
+
+printf '\nbackup\n'
+# The download is read where the page creates it, and the file input gets that
+# same text, so this covers both ends without a file dialog.
+check "backup brings a palette back" "Smoke|Smoke|themr.backup/1" \
+    "$(js '(async () => { const wait = () => new Promise(r => setTimeout(r, 300)); const press = t => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === t).click(); const saved = () => Object.keys(JSON.parse(localStorage.getItem("themr.studio.palettes.v1") || "{}")).join(); const name = document.querySelector("[aria-label=\"Name to save the palette as\"]"); name.value = "Smoke"; name.dispatchEvent(new Event("input", { bubbles: true })); await wait(); press("Save"); await wait(); const before = saved(); let blob; const create = URL.createObjectURL; URL.createObjectURL = b => { blob = b; return create.call(URL, b); }; press("Back up all"); URL.createObjectURL = create; const text = await blob.text(); document.querySelector("[aria-label=\"Delete Smoke\"]").click(); await wait(); if (saved() !== "") return "not deleted"; const input = [...document.querySelectorAll("label.file-btn")].find(l => l.textContent.trim() === "Restore backup").querySelector("input"); const files = new DataTransfer(); files.items.add(new File([text], "backup.json")); input.files = files.files; input.dispatchEvent(new Event("change", { bubbles: true })); await wait(); return [before, saved(), JSON.parse(text).schema].join("|"); })()')"
+
 printf '\nlessons\n'
 check "guide lists lessons" "9" \
     "$(js '(async () => { [...document.querySelectorAll("header button")].find(b => b.textContent.trim() === "Guide").click(); await new Promise(r => setTimeout(r, 400)); return String(document.querySelectorAll(".lesson").length); })()')"
@@ -149,7 +190,7 @@ check "design has foundations" "true" \
 printf '\nreload\n'
 js '(async () => { const s = document.querySelector("#preset"); s.value = "Nord"; s.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return s.value; })()' >/dev/null
 agent-browser --session "$SESSION" reload >/dev/null 2>&1
-sleep 1
+ready
 check "preset survives reload" "Nord" \
     "$(js 'document.querySelector("#preset").value')"
 
@@ -159,7 +200,7 @@ check "share writes a fragment" "true" \
 
 js '(async () => { const s = document.querySelector("#preset"); s.value = "Wana Dark"; s.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return s.value; })()' >/dev/null
 agent-browser --session "$SESSION" reload >/dev/null 2>&1
-sleep 1
+ready
 check "banner names the link" "true" \
     "$(js '(() => { const b = document.querySelector(".share-banner"); return b && b.textContent.includes("Nord") ? "true" : "false"; })()')"
 check "link does not overwrite" "Wana Dark" \
@@ -167,7 +208,7 @@ check "link does not overwrite" "Wana Dark" \
 check "load applies the link" "Nord|" \
     "$(js '(async () => { [...document.querySelectorAll(".share-banner button")].find(b => b.textContent.trim() === "Load it").click(); await new Promise(r => setTimeout(r, 400)); return document.querySelector("#preset").value + "|" + location.hash; })()')"
 agent-browser --session "$SESSION" reload >/dev/null 2>&1
-sleep 1
+ready
 check "no banner after reload" "true" \
     "$(js '(() => document.querySelector(".share-banner") ? "false" : "true")()')"
 
@@ -186,16 +227,10 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 print(",".join(sorted({v["id"] for v in d["data"]["violations"] if v["id"] != "color-contrast"})) or 0)
 ' "$AXE" 2>/dev/null || echo axe-failed)"
-check "axe, contrast (data)" \
-    "$(python3 -c '
+printf 'info  %-22s %s\n' "axe, contrast nodes" "$(python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1]))
-print(sum(1 for v in d["data"]["violations"] if v["id"] == "color-contrast"))
-' "$AXE" 2>/dev/null || echo '?')" \
-    "$(python3 -c '
-import json, sys
-d = json.load(open(sys.argv[1]))
-print(sum(1 for v in d["data"]["violations"] if v["id"] == "color-contrast"))
+print(sum(len(v["nodes"]) for v in d["data"]["violations"] if v["id"] == "color-contrast"))
 ' "$AXE" 2>/dev/null || echo '?')"
 
 printf '\ndialogs\n'

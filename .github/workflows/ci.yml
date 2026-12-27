@@ -2,8 +2,11 @@ name: ci
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -11,34 +14,33 @@ concurrency:
 
 jobs:
   engine:
-    name: engine contract
+    name: tests and lints
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo fmt --all -- --check
-      - run: cargo clippy -p themr-engine --all-targets -- -D warnings
-      - run: cargo clippy -p themr-cli --all-targets -- -D warnings
-      - run: cargo test -p themr-engine -p themr-cli
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
 
   wasm-build:
-    name: wasm build + bundle size
+    name: wasm build, bundle size and browser smoke
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
-          tool: trunk
+          tool: trunk@0.21.14
       - uses: ./.github/actions/setup-binaryen
-      - run: cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings
-      - run: trunk build --release
+      - run: cargo clippy -p themr-studio --target wasm32-unknown-unknown --locked -- -D warnings
+      - run: trunk build --release --locked
         working-directory: crates/themr-studio
       - name: bundle size (reported, not gated)
         run: |
@@ -50,3 +52,10 @@ jobs:
             total=$((total + size))
           done
           echo "total: $total bytes gzip"
+      # Chrome comes with the runner image. The browser driver is pinned because
+      # the script reads its output.
+      - name: browser smoke
+        timeout-minutes: 10
+        run: |
+          npm install --global agent-browser@0.45.1
+          SKIP_BUILD=1 scripts/smoke.sh

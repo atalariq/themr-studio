@@ -8,6 +8,7 @@ use themr_engine::ramp::{ChromaPolicy, TONES, contrasts, ramp};
 use themr_engine::{HueKey, PrimitiveKey, wcag_grade};
 
 use crate::components::icon::Icon;
+use crate::components::token_editor::C_SLIDER_MAX;
 use crate::state::{Studio, Workspace};
 
 fn key_from(name: &str) -> Option<PrimitiveKey> {
@@ -123,7 +124,7 @@ pub fn TonalRamp(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoVie
                 </label>
                 <label>
                     {move || format!("Hue {:.0}°", hue.get())}
-                    <input type="range" min="0" max="360" step="1"
+                    <input type="range" min="0" max="359" step="1"
                         prop:value=move || hue.get().to_string()
                         on:input=move |ev| {
                             if let Ok(v) = event_target_value(&ev).parse::<f64>() { hue.set(v) }
@@ -152,7 +153,7 @@ pub fn TonalRamp(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoVie
                 >
                     <label>
                         {move || format!("C {:.3}", chroma.get())}
-                        <input type="range" min="0" max="0.3" step="0.001"
+                        <input type="range" min="0" max=C_SLIDER_MAX step="0.001"
                             prop:value=move || chroma.get().to_string()
                             on:input=move |ev| {
                                 if let Ok(v) = event_target_value(&ev).parse::<f64>() { chroma.set(v) }

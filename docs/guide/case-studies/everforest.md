@@ -25,8 +25,8 @@ vim-color-spring-night, sacredforest-vim, gruvbox, and vim-colors-solarized.
 
 ## The decisions
 
-1. **Lower chroma across the board.** The mean accent C is 0.086, against
-   Gruvbox's 0.126. Every colour is the same hue family made quieter. That is
+1. **Lower chroma across the board.** The mean accent C is 0.093, against
+   Gruvbox's 0.137. Every colour is the same hue family made quieter. That is
    the single biggest reason it reads as "soft".
 2. **A tinted, lifted background.** bg is L 0.324, C 0.015, h 240: a blue-grey
    noticeably lighter than Gruvbox's 0.277. With text at L 0.830, text/bg falls
@@ -58,7 +58,7 @@ Everforest's base16 file has one purple, so `purple` and `magenta` land on the
 same colour. A scheme that lacks a role repeats its neighbour; it doesn't invent
 one.
 
-## What Wana can borrow (you said Everforest is the base)
+## What Wana can borrow
 
 - **The chroma budget.** Pick one ceiling (Everforest's is about 0.13) and keep
   every accent under it. The [OKLCH map](../01-color-theory.md#the-map) draws

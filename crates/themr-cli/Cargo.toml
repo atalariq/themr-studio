@@ -1,8 +1,9 @@
 [package]
 name = "themr-cli"
-description = "themr CLI and local MCP server: list, show, audit, fix, export, import, compare."
+description = "themr CLI and local MCP server: audit, fix, fuse, compare, import and export palettes."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
@@ -11,7 +12,7 @@ name = "themr"
 path = "src/main.rs"
 
 [dependencies]
-themr-engine.workspace = true
+themr-engine = { workspace = true, features = ["schema"] }
 clap.workspace = true
 rmcp.workspace = true
 schemars.workspace = true

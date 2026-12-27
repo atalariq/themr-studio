@@ -8,10 +8,12 @@ general on purpose and does not name any model or vendor.
 themr studio is a static, single-page workbench for portable colour systems:
 edit primitives in OKLCH, map semantic and syntax tokens onto them, verify
 contrast/gamut/dE with real numbers, and export files other tools can read.
-No backend, no accounts, no network calls at runtime.
+No backend, no accounts, and no network calls at runtime unless the user connects
+the optional bridge, which only listens on this machine.
 
 `docs/PRD.md` is the source of truth for scope. `LICENSES.md` is the source of
-truth for preset provenance. If code and those documents disagree, fix one of
+truth for preset provenance. `docs/STABILITY.md` lists what must stay compatible;
+its fixtures are never regenerated to make a test pass. If code and those documents disagree, fix one of
 them in the same change.
 
 ## Architecture map
@@ -19,16 +21,24 @@ them in the same change.
 ```
 crates/themr-engine/     pure Rust: colour math, token model, history,
                          checks, import, native schema, exports, presets,
-                         foundations (typography, spacing, motion)
+                         foundations (typography, spacing, motion), compare,
+                         fusion, map, ramp, share links, bridge wire types
 crates/themr-studio/     Leptos 0.8 CSR + Trunk; UI only
   src/state.rs           the only place that mutates history
-  src/components/        token editor, preview scenes, checks, guide,
-                         settings, type workspace, token rail, typography
+  src/storage.rs         localStorage: saved palettes, drafts, compare list
+  src/backup.rs          one file with every stored palette, and the restore
+  src/live.rs            bridge client, offline until the user connects
+  src/dom.rs             clipboard, download, file picking, focus helpers
+  src/components/        token editor, preview scenes, checks, workspaces
+                         (type, map, ramp, compare, fusion), guide, settings,
+                         library and export cards
   src/role_help.rs       plain-language role dictionary
   style.css              global workbench chrome (not palette-scoped)
 crates/themr-cli/        `themr` binary: CLI subcommands and stdio MCP;
-                         pure tool logic in src/tools.rs
-docs/                    PRD, screenshots
+                         pure tool logic in src/tools.rs, the localhost
+                         bridge in src/bridge/
+docs/                    PRD, stability promises, ship checklist, smoke notes,
+                         guide, screenshot
 ```
 
 The engine has no framework, network, filesystem, or global state. It is the
@@ -39,13 +49,14 @@ import Leptos or `web-sys` there.
 
 ```sh
 nix develop                              # Rust, Trunk, Binaryen
-cargo test -p themr-engine -p themr-cli  # engine contract + CLI/MCP (136 tests)
-cargo clippy -p themr-engine -p themr-cli --all-targets -- -D warnings
-cargo check -p themr-studio --target wasm32-unknown-unknown
+cargo test --workspace                   # engine contract, CLI/MCP, Studio state
+cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings
 cargo run -p themr-cli -- list
 cargo run -p themr-cli -- mcp             # stdio MCP server
 cd crates/themr-studio && trunk serve     # http://127.0.0.1:5173
 cd crates/themr-studio && trunk build --release
+scripts/smoke.sh                         # browser checks, see docs/SMOKE.md
 ```
 
 Without Nix: Rust >= 1.96.1, `wasm32-unknown-unknown`, Trunk >= 0.21,
@@ -67,11 +78,12 @@ Binaryen. Trunk manages wasm-bindgen itself.
    `max_chroma`; contrast uses `fit_lightness`. Bare warnings are regressions.
 6. **History goes through `Studio`.** Slider input mutates the draft; `change`
    commits one entry. Undo must restore preset loads, imports, and fixes too.
-7. **Preset hex needs provenance.** `presets_data.rs` is generated from the
-   pinned tinted-theming commit recorded in `LICENSES.md`; Wana Dark/Light are
-   project-original slot tables. Do not invent or edit preset hex by hand; a
-   scheme that lacks a role repeats its nearest neighbour rather than inventing
-   a colour.
+7. **Preset hex needs provenance.** `presets_data.rs` copies the slot tables of
+   the pinned tinted-theming commit recorded in `LICENSES.md`; the hand-placed
+   presets take every value from the upstream file named there; Wana Dark/Light
+   are project-original and authored in OKLCH. Do not invent or edit preset hex
+   by hand; a scheme that lacks a role repeats its nearest neighbour rather than
+   inventing a colour.
 8. **Budget is measured.** CI prints the per-file and total gzip size; there is
    no hard failure. Avoid `regex`, broad `web-sys` feature sets, and new runtime
    dependencies without measuring the wasm size first.

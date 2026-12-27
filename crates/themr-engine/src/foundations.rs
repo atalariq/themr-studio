@@ -1,7 +1,7 @@
 //! The foundations below colour: type, spacing and motion.
 //!
 //! They live on the palette so a design system decision travels with the
-//! colours through the native format and the CSS/docs exports. Terminal
+//! colours through the native format, DESIGN.md and PROMPT.md. Terminal
 //! formats ignore them; base16 has no place for a typeface.
 
 use serde::{Deserialize, Serialize};
@@ -91,7 +91,9 @@ impl Foundations {
     }
 }
 
-fn css_family(value: &str) -> String {
+/// A font stack that cannot end its declaration, for callers that write a
+/// `font-family` themselves.
+pub fn css_family(value: &str) -> String {
     value
         .chars()
         .filter(|c| {

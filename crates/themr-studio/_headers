@@ -1,0 +1,21 @@
+# Response headers for Workers Static Assets. Trunk copies this file into dist/.
+#
+# connect-src is the product's "no network calls" promise, enforced: the page
+# can only reach its own origin and a bridge on this machine. Scripts allow
+# inline code because Trunk writes the wasm loader into index.html; styles do
+# because the previews set palette variables in style attributes.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+
+# Trunk puts a content hash in these names, so a name never changes its bytes.
+/*.wasm
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/*.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/*.css
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
