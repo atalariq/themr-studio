@@ -2,8 +2,10 @@
   "name": "themr-studio",
   "compatibility_date": "2026-12-01",
   "assets": {
+    // One page and no routes, so a missing file is a 404 rather than index.html
+    // with status 200, which a browser would try to run as a script.
     "directory": "./crates/themr-studio/dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "none"
   },
   "preview_urls": false,
   "workers_dev": true
