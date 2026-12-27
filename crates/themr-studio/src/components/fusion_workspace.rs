@@ -4,12 +4,11 @@ use std::collections::BTreeMap;
 
 use leptos::prelude::*;
 use themr_engine::map::primitive_keys;
-use themr_engine::{
-    FusionSource, FusionSpec, Palette, PrimitiveKey, audit, fuse, preset, preset_names,
-};
+use themr_engine::{FusionSource, FusionSpec, Palette, PrimitiveKey, audit, fuse};
 
 use crate::components::compare_workspace::MiniPreviewCard;
-use crate::state::{Studio, Workspace};
+use crate::components::palette_options::PaletteOptions;
+use crate::state::{ACTIVE_SOURCE, Studio, Workspace, same_content};
 use crate::storage;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -37,6 +36,27 @@ struct SourceWeights {
     accents: Option<f64>,
 }
 
+impl SourceWeights {
+    /// The layer's own weight; `None` when it follows the global one.
+    fn layer(&self, layer: MixerLayer) -> Option<f64> {
+        match layer {
+            MixerLayer::Global => Some(self.global),
+            MixerLayer::Neutrals => self.neutrals,
+            MixerLayer::Text => self.text,
+            MixerLayer::Accents => self.accents,
+        }
+    }
+
+    fn set_layer(&mut self, layer: MixerLayer, weight: Option<f64>) {
+        match layer {
+            MixerLayer::Global => self.global = weight.unwrap_or(self.global),
+            MixerLayer::Neutrals => self.neutrals = weight,
+            MixerLayer::Text => self.text = weight,
+            MixerLayer::Accents => self.accents = weight,
+        }
+    }
+}
+
 impl Default for SourceWeights {
     fn default() -> Self {
         Self {
@@ -48,55 +68,87 @@ impl Default for SourceWeights {
     }
 }
 
-fn sorted_presets() -> Vec<&'static str> {
-    let mut names = preset_names().to_vec();
-    names.sort_by_key(|n| n.to_lowercase());
-    names
+/// The mix, held by the app so it survives a visit to another workspace.
+#[derive(Clone, Copy)]
+pub struct FusionMix {
+    layer: RwSignal<MixerLayer>,
+    weights: RwSignal<Vec<SourceWeights>>,
+    locks: RwSignal<BTreeMap<PrimitiveKey, usize>>,
+    foundations_from: RwSignal<usize>,
+    mappings_from: RwSignal<usize>,
+    auto_fit: RwSignal<bool>,
+    name: RwSignal<String>,
+    /// The active palette before a fusion was applied, and what it became.
+    applied: RwSignal<Option<(Palette, Palette)>>,
 }
 
-fn resolve_source(name: &str, active: &Palette) -> Option<Palette> {
-    if name == "__active__" {
-        Some(active.clone())
-    } else {
-        storage::resolve_any(name)
+impl FusionMix {
+    pub fn new() -> Self {
+        Self {
+            layer: RwSignal::new(MixerLayer::Global),
+            weights: RwSignal::new(vec![SourceWeights::default(); 6]),
+            locks: RwSignal::new(BTreeMap::new()),
+            foundations_from: RwSignal::new(0),
+            mappings_from: RwSignal::new(0),
+            auto_fit: RwSignal::new(true),
+            name: RwSignal::new("Fused Palette".to_string()),
+            applied: RwSignal::new(None),
+        }
+    }
+
+    /// The palette behind the "active" source. While the active palette is the
+    /// result of this mix, the source stays what it was before: otherwise a
+    /// second Apply would blend the result into itself.
+    fn active_source(&self, active: Palette) -> Palette {
+        self.applied.with(|applied| match applied {
+            Some((before, after)) if same_content(after, &active) => before.clone(),
+            _ => active,
+        })
     }
 }
 
 #[component]
-pub fn FusionWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoView {
-    let presets = sorted_presets();
-    let active = Memo::new(move |_| studio.history.get().present);
-
-    let layer = RwSignal::new(MixerLayer::Global);
-    let weights = RwSignal::new(vec![SourceWeights::default(); 6]);
-    let locks = RwSignal::new(BTreeMap::<PrimitiveKey, usize>::new());
-    let foundations_from = RwSignal::new(0usize);
-    let mappings_from = RwSignal::new(0usize);
-    let auto_fit = RwSignal::new(true);
-    let fused_name = RwSignal::new(String::from("Fused Palette"));
-
-    // Prune any deleted/unresolvable draft names instead of silently substituting Nord.
-    Effect::new(move |_| {
-        let _drafts = studio.drafts.get();
-        let _saved = studio.saved.get();
-        studio.prune_unresolved_lists();
-    });
+pub fn FusionWorkspace(
+    studio: Studio,
+    workspace: RwSignal<Workspace>,
+    mix: FusionMix,
+) -> impl IntoView {
+    let FusionMix {
+        layer,
+        weights,
+        locks,
+        foundations_from,
+        mappings_from,
+        auto_fit,
+        name: fused_name,
+        applied,
+    } = mix;
+    let active = Memo::new(move |_| mix.active_source(studio.history.get().present));
+    let active_label = Memo::new(move |_| format!("Active ({})", active.with(|p| p.name.clone())));
+    let rows = Memo::new(move |_| studio.fusion_sources.with(Vec::len));
 
     let resolved_sources = Memo::new(move |_| {
-        let cur = active.get();
-        let names = studio.fusion_sources.get();
-        let mut out: Vec<Palette> = names
+        studio
+            .fusion_sources
+            .get()
             .into_iter()
-            .take(6)
-            .filter_map(|n| resolve_source(&n, &cur))
-            .collect();
-        if out.len() < 2 {
-            if out.is_empty() {
-                out.push(cur);
-            }
-            out.push(preset("Nord").expect("Nord preset ships"));
-        }
-        out
+            .filter_map(|name| {
+                if name == ACTIVE_SOURCE {
+                    Some(active.get())
+                } else {
+                    studio.resolve(&name)
+                }
+            })
+            .collect::<Vec<Palette>>()
+    });
+
+    let source_names = Memo::new(move |_| {
+        resolved_sources.with(|list| {
+            list.iter()
+                .enumerate()
+                .map(|(i, p)| format!("#{}: {}", i + 1, p.name))
+                .collect::<Vec<_>>()
+        })
     });
 
     let fusion_result = Memo::new(move |_| {
@@ -193,23 +245,29 @@ pub fn FusionWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl I
     };
 
     let apply_to_wip = move |_| {
+        studio.commit_drag();
         if let Ok(outcome) = fusion_result.get_untracked() {
+            let before = active.get_untracked();
             let mut next = outcome.palette;
-            let active_now = studio.palette_untracked();
-            // Keep active WIP name if already editing a WIP, else allocate a unique WIP name.
-            if studio.is_wip_name(&active_now.name) {
-                next.name = active_now.name;
+            let current = studio.palette_untracked().name;
+            // An open draft keeps its name; anything else forks one named
+            // after the mix.
+            if studio.drafts.get_untracked().contains(&current) {
+                next.name = current;
             } else {
                 next.name = storage::unique_wip_name(&next.name);
             }
             studio.commit_edit(next);
-            studio.say("applied fusion to active WIP");
+            applied.set(Some((before, studio.palette_untracked())));
+            studio.say("applied the fusion to the active draft; one undo reverts it");
         }
     };
 
     let save_as_wip = move |_| {
         if let Ok(outcome) = fusion_result.get_untracked() {
+            let before = active.get_untracked();
             studio.save_as_new_wip(outcome.palette);
+            applied.set(Some((before, studio.palette_untracked())));
         }
     };
 
@@ -256,30 +314,28 @@ pub fn FusionWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl I
                         <label class="field-row">
                             <span>"Foundations from"</span>
                             <select
-                                prop:value=move || foundations_from.get().to_string()
                                 on:change=move |ev| {
                                     if let Ok(v) = event_target_value(&ev).parse::<usize>() {
                                         foundations_from.set(v);
                                     }
                                 }
                             >
-                                {move || resolved_sources.get().into_iter().enumerate().map(|(i, p)| view! {
-                                    <option value=i.to_string()>{format!("#{}: {}", i + 1, p.name)}</option>
+                                {move || source_names.get().into_iter().enumerate().map(|(i, name)| view! {
+                                    <option value=i.to_string() prop:selected=move || foundations_from.get() == i>{name}</option>
                                 }).collect_view()}
                             </select>
                         </label>
                         <label class="field-row">
                             <span>"Mappings from"</span>
                             <select
-                                prop:value=move || mappings_from.get().to_string()
                                 on:change=move |ev| {
                                     if let Ok(v) = event_target_value(&ev).parse::<usize>() {
                                         mappings_from.set(v);
                                     }
                                 }
                             >
-                                {move || resolved_sources.get().into_iter().enumerate().map(|(i, p)| view! {
-                                    <option value=i.to_string()>{format!("#{}: {}", i + 1, p.name)}</option>
+                                {move || source_names.get().into_iter().enumerate().map(|(i, name)| view! {
+                                    <option value=i.to_string() prop:selected=move || mappings_from.get() == i>{name}</option>
                                 }).collect_view()}
                             </select>
                         </label>
@@ -293,13 +349,11 @@ pub fn FusionWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl I
                         </label>
                     </div>
 
-                    <div class="fusion-layer-tabs" role="tablist" aria-label="Mixer layer">
+                    <div class="fusion-layer-tabs" role="group" aria-label="Weights for">
                         {MixerLayer::ALL.into_iter().map(|(m, label)| view! {
                             <button
                                 type="button"
-                                role="tab"
                                 class="btn toggle"
-                                aria-selected=move || (layer.get() == m).to_string()
                                 aria-pressed=move || (layer.get() == m).to_string()
                                 on:click=move |_| layer.set(m)
                             >{label}</button>
@@ -307,144 +361,96 @@ pub fn FusionWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl I
                     </div>
 
                     <div class="fusion-sources">
-                        {move || {
-                            let names = studio.fusion_sources.get();
-                            let can_remove = names.len() > 2;
-                            let drafts = studio.drafts.get();
-                            let saved = studio.saved.get();
-                            let presets_ref = presets.clone();
-                            let active_label = format!("Active ({})", active.get().name);
-                            names
-                                .into_iter()
-                                .enumerate()
-                                .map(move |(idx, selected)| {
-                                    let drafts = drafts.clone();
-                                    let saved = saved.clone();
-                                    let presets_inner = presets_ref.clone();
-                                    let active_label = active_label.clone();
-
-                                    let current_val = move || {
-                                        let w = weights.get().get(idx).cloned().unwrap_or_default();
-                                        match layer.get() {
-                                            MixerLayer::Global => w.global,
-                                            MixerLayer::Neutrals => w.neutrals.unwrap_or(w.global),
-                                            MixerLayer::Text => w.text.unwrap_or(w.global),
-                                            MixerLayer::Accents => w.accents.unwrap_or(w.global),
-                                        }
-                                    };
-                                    let is_override = move || {
-                                        let w = weights.get().get(idx).cloned().unwrap_or_default();
-                                        match layer.get() {
-                                            MixerLayer::Global => false,
-                                            MixerLayer::Neutrals => w.neutrals.is_some(),
-                                            MixerLayer::Text => w.text.is_some(),
-                                            MixerLayer::Accents => w.accents.is_some(),
-                                        }
-                                    };
-
-                                    view! {
-                                        <div class="fusion-source-row">
-                                            <div class="fusion-source-head">
-                                                <span class="sub">{format!("Source {}", idx + 1)}</span>
-                                                <select
-                                                    aria-label=format!("Fusion source {}", idx + 1)
-                                                    prop:value=selected
-                                                    on:change=move |ev| {
-                                                        let val = event_target_value(&ev);
-                                                        studio.fusion_sources.update(|list| {
-                                                            if idx < list.len() {
-                                                                list[idx] = val;
-                                                            }
-                                                        });
-                                                    }
-                                                >
-                                                    <option value="__active__">{active_label}</option>
-                                                    {(!drafts.is_empty()).then(|| view! {
-                                                        <optgroup label="WIP Drafts">
-                                                            {drafts.into_iter().map(|n| {
-                                                                let val = n.clone();
-                                                                view! { <option value=val>{n}</option> }
-                                                            }).collect_view()}
-                                                        </optgroup>
-                                                    })}
-                                                    {(!saved.is_empty()).then(|| view! {
-                                                        <optgroup label="Saved">
-                                                            {saved.into_iter().map(|n| {
-                                                                let val = n.clone();
-                                                                view! { <option value=val>{n}</option> }
-                                                            }).collect_view()}
-                                                        </optgroup>
-                                                    })}
-                                                    <optgroup label="Built-in Presets">
-                                                        {presets_inner.iter().map(|n| view! {
-                                                            <option value=*n>{*n}</option>
-                                                        }).collect_view()}
-                                                    </optgroup>
-                                                </select>
-                                                <Show when=move || can_remove>
-                                                    <button
-                                                        type="button"
-                                                        class="btn tiny"
-                                                        aria-label=format!("Remove source {}", idx + 1)
-                                                        on:click=move |_| remove_source(idx)
-                                                    >"×"</button>
-                                                </Show>
-                                            </div>
-                                            <label class="fusion-slider">
-                                                <input
-                                                    type="range"
-                                                    min="0"
-                                                    max="100"
-                                                    step="1"
-                                                    prop:value=move || format!("{:.0}", current_val())
-                                                    on:input=move |ev| {
-                                                        if let Ok(v) = event_target_value(&ev).parse::<f64>() {
-                                                            let cur_layer = layer.get_untracked();
-                                                            weights.update(|list| {
-                                                                if let Some(entry) = list.get_mut(idx) {
-                                                                    match cur_layer {
-                                                                        MixerLayer::Global => entry.global = v,
-                                                                        MixerLayer::Neutrals => entry.neutrals = Some(v),
-                                                                        MixerLayer::Text => entry.text = Some(v),
-                                                                        MixerLayer::Accents => entry.accents = Some(v),
-                                                                    }
-                                                                }
-                                                            });
-                                                        }
-                                                    }
-                                                />
-                                                <output>
-                                                    {move || {
-                                                        let pct = current_val();
-                                                        if is_override() {
-                                                            format!("{pct:.0}% (override)")
-                                                        } else {
-                                                            format!("{pct:.0}%")
-                                                        }
-                                                    }}
-                                                </output>
-                                            </label>
-                                        </div>
+                        // Rows are keyed by position, so changing a source keeps
+                        // focus in its select.
+                        {move || (0..rows.get()).map(|idx| {
+                            let number = idx + 1;
+                            let selected = Signal::derive(move || {
+                                studio.fusion_sources.with(|s| s.get(idx).cloned().unwrap_or_default())
+                            });
+                            let own = move || weights.with(|w| {
+                                w.get(idx).and_then(|w| w.layer(layer.get()))
+                            });
+                            let percent = move || {
+                                let global = weights.with(|w| w.get(idx).map_or(0.0, |w| w.global));
+                                format!("{:.0}", own().unwrap_or(global))
+                            };
+                            let overrides = move || layer.get() != MixerLayer::Global && own().is_some();
+                            let set_weight = move |weight: Option<f64>| {
+                                let layer = layer.get_untracked();
+                                weights.update(|list| {
+                                    if let Some(entry) = list.get_mut(idx) {
+                                        entry.set_layer(layer, weight);
                                     }
-                                })
-                                .collect_view()
-                        }}
+                                });
+                            };
+                            view! {
+                                <div class="fusion-source-row">
+                                    <div class="fusion-source-head">
+                                        <span class="sub">{format!("Source {number}")}</span>
+                                        <select
+                                            aria-label=format!("Fusion source {number}")
+                                            on:change=move |ev| {
+                                                let val = event_target_value(&ev);
+                                                studio.fusion_sources.update(|list| {
+                                                    if idx < list.len() {
+                                                        list[idx] = val;
+                                                    }
+                                                });
+                                            }
+                                        >
+                                            <option
+                                                value=ACTIVE_SOURCE
+                                                prop:selected=move || selected.with(|s| s == ACTIVE_SOURCE)
+                                            >{active_label}</option>
+                                            <PaletteOptions studio selected/>
+                                        </select>
+                                        <Show when=move || { rows.get() > 2 }>
+                                            <button
+                                                type="button"
+                                                class="btn tiny"
+                                                aria-label=format!("Remove source {number}")
+                                                on:click=move |_| remove_source(idx)
+                                            >"×"</button>
+                                        </Show>
+                                    </div>
+                                    <div class="fusion-slider">
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max="100"
+                                            step="1"
+                                            aria-label=format!("Weight of source {number}")
+                                            aria-valuetext=move || format!("{} percent", percent())
+                                            prop:value=percent
+                                            on:input=move |ev| {
+                                                if let Ok(v) = event_target_value(&ev).parse::<f64>() {
+                                                    set_weight(Some(v));
+                                                }
+                                            }
+                                        />
+                                        <output>{move || format!("{}%", percent())}</output>
+                                        <Show when=overrides>
+                                            <button
+                                                type="button"
+                                                class="btn tiny"
+                                                aria-label=format!("Use the global weight for source {number}")
+                                                on:click=move |_| set_weight(None)
+                                            >"Use global"</button>
+                                        </Show>
+                                    </div>
+                                </div>
+                            }
+                        }).collect_view()}
                     </div>
 
                     <details class="fusion-locks">
-                        <summary>{move || format!("Primitive locks · {} locked", locks.get().len())}</summary>
+                        <summary>{move || format!("Primitive locks · {} locked", locks.with(BTreeMap::len))}</summary>
                         <div class="fusion-locks-grid">
                             {primitive_keys().into_iter().map(|key| view! {
                                 <label class="fusion-lock-item">
                                     <span>{key.as_str()}</span>
                                     <select
-                                        prop:value=move || {
-                                            locks
-                                                .get()
-                                                .get(&key)
-                                                .map(|i| i.to_string())
-                                                .unwrap_or_else(|| "blend".to_string())
-                                        }
                                         on:change=move |ev| {
                                             let v = event_target_value(&ev);
                                             locks.update(|map| {
@@ -456,9 +462,15 @@ pub fn FusionWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl I
                                             });
                                         }
                                     >
-                                        <option value="blend">"Blend"</option>
-                                        {move || resolved_sources.get().into_iter().enumerate().map(|(i, p)| view! {
-                                            <option value=i.to_string()>{format!("#{}: {}", i + 1, p.name)}</option>
+                                        <option
+                                            value="blend"
+                                            prop:selected=move || locks.with(|l| !l.contains_key(&key))
+                                        >"Blend"</option>
+                                        {move || source_names.get().into_iter().enumerate().map(|(i, name)| view! {
+                                            <option
+                                                value=i.to_string()
+                                                prop:selected=move || locks.with(|l| l.get(&key) == Some(&i))
+                                            >{name}</option>
                                         }).collect_view()}
                                     </select>
                                 </label>
@@ -506,10 +518,10 @@ pub fn FusionWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl I
 
                                 <div class="fusion-apply-row">
                                     <button type="button" class="btn" on:click=apply_to_wip>
-                                        "Apply to Active WIP"
+                                        "Apply to active palette"
                                     </button>
                                     <button type="button" class="btn" on:click=save_as_wip>
-                                        "Save as New WIP Draft"
+                                        "Save as a new draft"
                                     </button>
                                 </div>
                             }.into_any()

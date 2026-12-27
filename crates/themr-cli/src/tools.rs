@@ -12,10 +12,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use themr_engine::export::base16::base24_slots;
+use themr_engine::live::palette_value;
 use themr_engine::{
     Fix, FusionSource, FusionSpec, Palette, PrimitiveKey, apply_fix, audit, compare_palettes,
-    filename_for, format_oklch, from_native_json, fuse, import_scheme, is_native_json,
-    oklch_to_hex, preset, preset_names, render_target, to_native_json,
+    filename_for, fix_all, format_oklch, from_native_json, fuse, import_scheme, is_native_json,
+    oklch_to_hex, preset, preset_names, render_target,
 };
 
 /// Whether a tool failure comes from bad caller input or a runtime/bridge error.
@@ -107,6 +108,10 @@ pub struct FixReport {
     pub primitive: String,
     /// The target value: chroma for a clamp, OKLCH lightness for a move.
     pub to: f64,
+    /// The chroma that goes with a lightness move; lower than before only when
+    /// sRGB cannot hold the old one at the new lightness.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chroma: Option<f64>,
     /// The contrast ratio the move reaches, when the fix is a lightness move.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ratio: Option<f64>,
@@ -170,6 +175,13 @@ pub struct FixOutcome {
     pub failures_before: usize,
     pub failures_after: usize,
     pub resolved: bool,
+}
+
+#[derive(Debug)]
+pub struct FixAllReport {
+    pub cleared: Vec<String>,
+    pub failures_before: usize,
+    pub failures_after: usize,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -282,27 +294,44 @@ pub struct MultiCompareReport {
     pub rows: Vec<MultiCompareRow>,
 }
 
-/// The engine's ladder threshold: below this two neutral steps read as one.
-const LADDER_FLOOR: f64 = 0.012;
-
 /// Resolve a palette reference: a preset name or an inline native document.
 pub fn resolve_palette(input: &str) -> Result<Palette, ToolError> {
     let input = input.trim();
     if is_native_json(input) {
         return from_native_json(input).map_err(|e| ToolError::new(e.to_string()));
     }
-    preset(input).ok_or_else(|| {
+    let known = preset(input).or_else(|| {
+        preset_names()
+            .iter()
+            .find(|name| name.to_lowercase() == input.to_lowercase())
+            .and_then(|name| preset(name))
+    });
+    known.ok_or_else(|| {
+        let hint = match similar_presets(input).join(", ") {
+            near if near.is_empty() => "see `themr list` for the names".to_string(),
+            near => format!("did you mean {near}?"),
+        };
         ToolError::new(format!(
-            "unknown palette: {input}; pass a preset name or a native JSON document"
+            "unknown palette: {input}; pass a preset name or a native JSON document ({hint})"
         ))
     })
 }
 
-/// The native v1 document as a JSON value, so a tool result carries a schema
-/// and not just the bare palette.
-pub fn native_value(palette: &Palette) -> Result<Value, ToolError> {
-    serde_json::from_str(&to_native_json(palette))
-        .map_err(|e| ToolError::new(format!("could not serialise the palette: {e}")))
+/// Presets that share a word with what was typed, `nor` and `gruvbox` included.
+fn similar_presets(input: &str) -> Vec<&'static str> {
+    let wanted = input.to_lowercase();
+    let words: Vec<&str> = wanted.split_whitespace().filter(|w| w.len() > 2).collect();
+    preset_names()
+        .iter()
+        .copied()
+        .filter(|name| {
+            let name = name.to_lowercase();
+            words
+                .iter()
+                .any(|w| !matches!(*w, "dark" | "light") && name.contains(w))
+        })
+        .take(4)
+        .collect()
 }
 
 fn fix_report(fix: Fix) -> FixReport {
@@ -311,12 +340,19 @@ fn fix_report(fix: Fix) -> FixReport {
             kind: "clampChroma".into(),
             primitive: key.as_str().into(),
             to,
+            chroma: None,
             ratio: None,
         },
-        Fix::MoveLightness { key, to, ratio } => FixReport {
+        Fix::MoveLightness {
+            key,
+            to,
+            chroma,
+            ratio,
+        } => FixReport {
             kind: "moveLightness".into(),
             primitive: key.as_str().into(),
             to,
+            chroma: Some(chroma),
             ratio: Some(ratio),
         },
     }
@@ -338,7 +374,7 @@ pub fn list_presets() -> PresetList {
 }
 
 pub fn get_palette(input: &str) -> Result<Value, ToolError> {
-    native_value(&resolve_palette(input)?)
+    Ok(palette_value(&resolve_palette(input)?))
 }
 
 pub fn audit_report(palette: &Palette) -> AuditReport {
@@ -374,7 +410,7 @@ pub fn audit_report(palette: &Palette) -> AuditReport {
                 from: s.from.as_str().to_string(),
                 to: s.to.as_str().to_string(),
                 delta_e: s.d,
-                pass: s.d >= LADDER_FLOOR,
+                pass: s.pass(),
             })
             .collect(),
         gamut: audit
@@ -405,9 +441,15 @@ pub fn fix_outcome(palette: &Palette, check: &str) -> Result<FixOutcome, ToolErr
     let fix = match (contrast.and_then(|c| c.fix), gamut.map(|i| i.fix)) {
         (Some(fix), _) => fix,
         (None, Some(fix)) => fix,
-        (None, None) if contrast.is_some() => {
+        (None, None) if contrast.is_some_and(|c| c.pass()) => {
             return Err(ToolError::new(format!(
                 "{check} already passes; there is no fix to apply"
+            )));
+        }
+        (None, None) if let Some(row) = contrast => {
+            return Err(ToolError::new(format!(
+                "{check} is {:.2}:1 and both colours are mid-tones, so no single move reaches {}:1; move {} away from the middle first",
+                row.ratio, row.floor, row.bg_name
             )));
         }
         (None, None) => {
@@ -438,12 +480,24 @@ pub fn fix_outcome(palette: &Palette, check: &str) -> Result<FixOutcome, ToolErr
 
     Ok(FixOutcome {
         check: check.to_string(),
-        palette: native_value(&palette)?,
+        palette: palette_value(&palette),
         change: fix_report(fix),
         failures_before: before.failures(),
         failures_after: after.failures(),
         resolved,
     })
+}
+
+/// Apply every fix that can be applied, and say which checks it cleared.
+pub fn fix_everything(palette: &Palette) -> (Palette, FixAllReport) {
+    let mut fixed = palette.clone();
+    let cleared = fix_all(&mut fixed, |_| false);
+    let report = FixAllReport {
+        cleared,
+        failures_before: audit(palette).failures(),
+        failures_after: audit(&fixed).failures(),
+    };
+    (fixed, report)
 }
 
 pub fn audit_palette(input: &str) -> Result<AuditReport, ToolError> {
@@ -478,7 +532,7 @@ pub fn import_palette(format: ImportFormat, content: &str) -> Result<Value, Tool
             import_scheme(content, None).map_err(|e| ToolError::new(e.to_string()))?
         }
     };
-    native_value(&palette)
+    Ok(palette_value(&palette))
 }
 
 /// base24 slots are the widest portable view of a palette, so they are what a
@@ -512,9 +566,8 @@ pub fn compare_palette(left: &str, right: &str) -> Result<CompareReport, ToolErr
     ))
 }
 
-pub fn compare_palettes_multi_resolved(
-    palettes: &[Palette],
-) -> Result<MultiCompareReport, ToolError> {
+/// Three or more palettes: all 17 primitives, measured from the first one.
+pub fn compare_report_multi(palettes: &[Palette]) -> Result<MultiCompareReport, ToolError> {
     let matrix = compare_palettes(palettes).map_err(|e| ToolError::new(e.to_string()))?;
     Ok(MultiCompareReport {
         palettes: matrix
@@ -559,15 +612,6 @@ pub fn compare_palettes_multi_resolved(
     })
 }
 
-#[allow(dead_code)]
-pub fn compare_palettes_multi(inputs: &[String]) -> Result<MultiCompareReport, ToolError> {
-    let mut palettes = Vec::with_capacity(inputs.len());
-    for input in inputs {
-        palettes.push(resolve_palette(input)?);
-    }
-    compare_palettes_multi_resolved(&palettes)
-}
-
 pub fn fuse_palettes_resolved(
     name: String,
     sources: Vec<FusionSource>,
@@ -593,7 +637,7 @@ pub fn fuse_palettes_resolved(
     let outcome = fuse(&spec).map_err(|e| ToolError::new(e.to_string()))?;
     let failures_after = audit(&outcome.palette).failures();
     Ok(FuseReport {
-        palette: native_value(&outcome.palette)?,
+        palette: palette_value(&outcome.palette),
         warnings: outcome.warnings,
         clamped_primitives: outcome
             .clamped_primitives
@@ -630,6 +674,7 @@ pub fn fuse_palettes(options: &FuseOptions) -> Result<FuseReport, ToolError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use themr_engine::to_native_json;
 
     #[test]
     fn import_formats_are_named_like_the_cli_flags() {
@@ -659,6 +704,24 @@ mod tests {
         let native = get_palette("Nord").unwrap();
         let again = get_palette(&native.to_string()).unwrap();
         assert_eq!(again, native);
+    }
+
+    #[test]
+    fn preset_names_ignore_case_and_near_misses_get_a_hint() {
+        assert_eq!(resolve_palette("wana dark").unwrap().name, "Wana Dark");
+        assert_eq!(resolve_palette("ROSÉ PINE").unwrap().name, "Rosé Pine");
+        let err = resolve_palette("gruvbox").unwrap_err();
+        assert!(err.message().contains("Gruvbox Dark"), "{err}");
+    }
+
+    #[test]
+    fn a_check_no_single_move_can_clear_says_so() {
+        let grey = themr_engine::hex_to_oklch("#777777");
+        let mut p = preset("Wana Dark").unwrap();
+        p.neutral.bg = grey;
+        p.text.text = grey;
+        let err = fix_outcome(&p, "text/bg").unwrap_err();
+        assert!(err.message().contains("mid-tones"), "{err}");
     }
 
     #[test]
@@ -733,7 +796,7 @@ mod tests {
     fn export_returns_the_rendered_target_and_its_filename() {
         let report = export_palette("Wana Dark", "base24", "").unwrap();
         assert!(report.content.starts_with("system: \"base24\""));
-        assert_eq!(report.filename, "wana-dark-dark.base24.yaml");
+        assert_eq!(report.filename, "wana-dark.base24.yaml");
     }
 
     #[test]
@@ -812,9 +875,11 @@ mod tests {
 
     #[test]
     fn multi_compare_returns_all_seventeen_rows() {
-        let report =
-            compare_palettes_multi(&["Wana Dark".into(), "Nord".into(), "Everforest Dark".into()])
-                .unwrap();
+        let palettes: Vec<Palette> = ["Wana Dark", "Nord", "Everforest Dark"]
+            .iter()
+            .map(|name| preset(name).unwrap())
+            .collect();
+        let report = compare_report_multi(&palettes).unwrap();
         assert_eq!(report.palettes.len(), 3);
         assert_eq!(report.rows.len(), 17);
         assert_eq!(report.rows[0].key, "bg");

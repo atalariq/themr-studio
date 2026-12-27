@@ -1,6 +1,7 @@
 use leptos::prelude::*;
 use themr_engine::export::base16::ansi_hex;
-use themr_engine::{Palette, SemanticKey, SyntaxKey, oklch_to_hex};
+use themr_engine::foundations::css_family;
+use themr_engine::{NeutralKey, Palette, SemanticKey, SyntaxKey, TextKey, oklch_to_hex};
 
 use wasm_bindgen::JsCast;
 
@@ -47,8 +48,8 @@ fn scene_vars(p: &Palette) -> String {
         oklch_to_hex(p.syntax_color(SyntaxKey::Operator)),
         oklch_to_hex(p.syntax_color(SyntaxKey::Punctuation)),
         oklch_to_hex(p.syntax_color(SyntaxKey::Macro)),
-        p.foundations.typography.sans,
-        p.foundations.typography.mono,
+        css_family(&p.foundations.typography.sans),
+        css_family(&p.foundations.typography.mono),
     )
 }
 
@@ -298,7 +299,7 @@ fn dashboard_scene(ansi: Memo<Vec<String>>) -> AnyView {
                     <tr><td>"flexoki-port"</td><td class="dim">"base24"</td><td>"7.8:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"5d"</td></tr>
                     <tr><td>"gruvbox-remap"</td><td class="dim">"design"</td><td>"3.9:1"</td><td><span class="pill warn">"warn"</span></td><td class="dim">"1w"</td></tr>
                     <tr><td>"everforest-ci"</td><td class="dim">"prompt"</td><td>"2.6:1"</td><td><span class="pill err">"err"</span></td><td class="dim">"1w"</td></tr>
-                    <tr><td>"nord-docs"</td><td class="dim">"dtcg"</td><td>"9.1:1"</td><td><span class="pill info">"info"</span></td><td class="dim">"2w"</td></tr>
+                    <tr><td>"nord-docs"</td><td class="dim">"base24"</td><td>"9.1:1"</td><td><span class="pill info">"info"</span></td><td class="dim">"2w"</td></tr>
                     <tr><td>"kanagawa-cli"</td><td class="dim">"native"</td><td>"11.4:1"</td><td><span class="pill ok">"ok"</span></td><td class="dim">"3w"</td></tr>
                 </tbody>
             </table>
@@ -360,7 +361,7 @@ fn docs_scene(studio: Studio) -> AnyView {
         "let accent = hues.green;\nlet link = semantic.accent;\nlet keyword = syntax.keyword;";
     let copy_code = move |_| {
         wasm_bindgen_futures::spawn_local(async move {
-            if crate::app::write_clipboard(code).await {
+            if crate::dom::write_clipboard(code).await {
                 studio.say("code copied");
             } else {
                 studio.say("clipboard blocked");
@@ -380,8 +381,8 @@ fn docs_scene(studio: Studio) -> AnyView {
                 </aside>
                 <article class="docs-article" data-token="bg">
                     <p class="eyebrow">"Guide · 12 min read"</p>
-                    <h2 data-token="text">"Build a theme you can defend"</h2>
-                    <p class="docs-lede" data-token="muted">
+                    <h2>"Build a theme you can defend"</h2>
+                    <p class="docs-lede">
                         "A palette is not a mood board. It is a set of decisions with numbers
                          behind them. This guide walks the loop: choose a starting point, edit
                          the primitives, check the pairs, preview the result, and export a file
@@ -394,7 +395,7 @@ fn docs_scene(studio: Studio) -> AnyView {
                     </div>
 
                     <h2>"Start from a decision"</h2>
-                    <p data-token="text">
+                    <p>
                         "Pick a preset because it is close to the character you want, not
                          because it is finished. A preset is a reading of an existing scheme
                          on this token model; the numbers still have to clear the floor."
@@ -429,7 +430,7 @@ fn docs_scene(studio: Studio) -> AnyView {
                     </code></pre>
 
                     <h2>"Check the numbers"</h2>
-                    <p data-token="text">
+                    <p>
                         "Body text needs 4.5:1. Large text and UI boundaries need 3:1.
                          Anything below the floor is a bug in the mapping, not a taste
                          decision. The fix belongs in the primitive whose lightness feeds
@@ -446,7 +447,7 @@ fn docs_scene(studio: Studio) -> AnyView {
                     </blockquote>
 
                     <h2>"Preview before you ship"</h2>
-                    <p data-token="text">
+                    <p>
                         "A theme that passes every check can still fail in a real screen:
                          dense tables, long-form copy, mobile navigation and a chart with
                          five series all stress different tokens. The preview scenes exist
@@ -601,32 +602,53 @@ fn components_scene(studio: Studio) -> AnyView {
 pub fn Preview(studio: Studio, scene: RwSignal<Scene>, inspect: RwSignal<bool>) -> impl IntoView {
     let vars = Memo::new(move |_| scene_vars(&studio.history.get().present));
     let ansi = Memo::new(move |_| ansi_hex(&studio.history.get().present));
-    let hover = RwSignal::new(None::<String>);
-    let on_over = move |ev: leptos::ev::MouseEvent| {
+    let hover = RwSignal::new(None::<&'static str>);
+    let marked = StoredValue::new_local(None::<web_sys::Element>);
+    let clear = move || {
+        if let Some(element) = marked.try_update_value(Option::take).flatten() {
+            let _ = element.remove_attribute(INSPECTED);
+        }
+        hover.set(None);
+    };
+    let show = move |target: Option<web_sys::EventTarget>| {
         if !inspect.get_untracked() {
             return;
         }
-        let Some(target) = ev.target() else {
-            return;
-        };
-        let Ok(element) = target.dyn_into::<web_sys::Element>() else {
-            return;
-        };
-        if let Ok(Some(found)) = element.closest("[data-token]")
-            && let Some(token) = found.get_attribute("data-token")
+        clear();
+        if let Some(element) = target.and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            && let Some((element, token)) = token_of(element)
         {
+            let _ = element.set_attribute(INSPECTED, "");
+            marked.set_value(Some(element));
             hover.set(Some(token));
         }
     };
-    let on_out = move |_| hover.set(None);
+    Effect::new(move |_| {
+        inspect.track();
+        scene.track();
+        clear();
+    });
+    // The scenes are samples: their links must not change the address, which
+    // is where a shared palette travels.
+    let stay = move |ev: leptos::ev::MouseEvent| {
+        let on_link = ev
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            .and_then(|e| e.closest("a").ok().flatten());
+        if on_link.is_some() {
+            ev.prevent_default();
+        }
+    };
 
     view! {
         <div
             class="scene"
             class:inspecting=move || inspect.get()
             style=move || vars.get()
-            on:mouseover=on_over
-            on:mouseout=on_out
+            on:mouseover=move |ev| show(ev.target())
+            on:mouseleave=move |_| clear()
+            on:focusin=move |ev| show(ev.target())
+            on:click=stay
         >
             {move || match scene.get() {
                 Scene::App => app_scene(),
@@ -638,84 +660,202 @@ pub fn Preview(studio: Studio, scene: RwSignal<Scene>, inspect: RwSignal<bool>) 
                 Scene::Mobile => mobile_scene(),
                 Scene::Docs => docs_scene(studio),
             }}
-            <Show when=move || inspect.get() && hover.get().is_some()>
-                {move || {
-                    let token = hover.get().unwrap_or_default();
-                    let palette = studio.history.get().present;
-                    let hex = token_hex(&palette, &token).unwrap_or_default();
-                    let help = role_help::find(&role_name(&token));
-                    view! {
-                        <div class="token-badge">
-                            <code>{format!("--{token}")}</code>
-                            <span>{hex}</span>
-                            {help.map(|h| view! { <p>{h.purpose}</p> })}
-                        </div>
-                    }
-                }}
-            </Show>
+            {move || hover.get().map(|token| {
+                let help = role_help::find(role_name(token));
+                let hex = studio.history.with(|h| token_hex(&h.present, token));
+                view! {
+                    <div class="token-badge" role="status">
+                        <code>{help.map(role_help::RoleHelp::css_name)}</code>
+                        <span>{hex}</span>
+                        {help.map(|h| view! { <p>{h.purpose}</p> })}
+                    </div>
+                }
+            })}
         </div>
     }
 }
 
-fn token_hex(p: &Palette, token: &str) -> Option<String> {
-    let color = match token {
-        "bg" => p.neutral.bg,
-        "bg-dim" => p.neutral.bg_dim,
-        "surface" => p.neutral.surface,
-        "overlay" => p.neutral.overlay,
-        "border" => p.neutral.border,
-        "text" => p.text.text,
-        "muted" => p.text.muted,
-        "faint" => p.text.faint,
-        "accent" => p.semantic_color(SemanticKey::Accent),
-        "ok" => p.semantic_color(SemanticKey::Success),
-        "warn" => p.semantic_color(SemanticKey::Warning),
-        "err" => p.semantic_color(SemanticKey::Error),
-        "info" => p.semantic_color(SemanticKey::Info),
-        "kw" => p.syntax_color(SyntaxKey::Keyword),
-        "str" => p.syntax_color(SyntaxKey::String),
-        "num" => p.syntax_color(SyntaxKey::Number),
-        "con" => p.syntax_color(SyntaxKey::Constant),
-        "cmt" => p.syntax_color(SyntaxKey::Comment),
-        "fn" => p.syntax_color(SyntaxKey::Function),
-        "mth" => p.syntax_color(SyntaxKey::Method),
-        "typ" => p.syntax_color(SyntaxKey::Type),
-        "cls" => p.syntax_color(SyntaxKey::Class),
-        "nsp" => p.syntax_color(SyntaxKey::Namespace),
-        "var" => p.syntax_color(SyntaxKey::Variable),
-        "prm" => p.syntax_color(SyntaxKey::Parameter),
-        "prop" => p.syntax_color(SyntaxKey::Property),
-        "op" => p.syntax_color(SyntaxKey::Operator),
-        "punc" => p.syntax_color(SyntaxKey::Punctuation),
-        "mac" => p.syntax_color(SyntaxKey::Macro),
-        _ => return None,
-    };
-    Some(oklch_to_hex(color))
+const INSPECTED: &str = "data-inspected";
+
+/// Scene classes and the token that colours them. The syntax classes, `ok`,
+/// `warn`, `err` and `info` are token names already. The first match wins, so a
+/// variant comes before the class it varies.
+const CLASS_TOKENS: &[(&str, &str)] = &[
+    ("c", "cmt"),
+    ("add", "ok"),
+    ("del", "err"),
+    ("accent", "accent"),
+    ("cursor", "accent"),
+    ("brand", "text"),
+    ("eyebrow", "accent"),
+    ("link", "accent"),
+    ("cta", "accent"),
+    ("primary", "accent"),
+    ("danger", "err"),
+    ("t-display", "accent"),
+    ("ghost", "text"),
+    ("kpi", "text"),
+    ("docs-lede", "text"),
+    ("lede", "muted"),
+    ("landing-lede", "muted"),
+    ("dim", "muted"),
+    ("muted", "muted"),
+    ("ed-tab", "muted"),
+    ("t-body", "muted"),
+    ("chart-label", "muted"),
+    ("comp-count", "muted"),
+    ("comp-tab-panel", "muted"),
+    ("landing-note", "faint"),
+    ("ed-note", "faint"),
+    ("scale-meta", "faint"),
+    ("t-caption", "faint"),
+    ("phone-signal", "faint"),
+    ("ad-label", "faint"),
+    ("field", "surface"),
+    ("phone-card", "surface"),
+    ("comp-btn", "surface"),
+    ("app-nav", "bg-dim"),
+    ("editor-bar", "bg-dim"),
+    ("gutter", "bg-dim"),
+    ("landing-nav", "bg-dim"),
+    ("phone-bar", "bg-dim"),
+    ("phone-nav", "bg-dim"),
+    ("mobile-scene", "bg-dim"),
+];
+
+/// The nearest element around `start` whose colour comes from a known token.
+fn token_of(start: web_sys::Element) -> Option<(web_sys::Element, &'static str)> {
+    let own = tag_token(&start.tag_name());
+    let leaf = start.clone();
+    let mut next = Some(start);
+    while let Some(element) = next {
+        if element.class_list().contains("scene") {
+            break;
+        }
+        let token = element
+            .get_attribute("data-token")
+            .and_then(|name| known_token(&name))
+            .or_else(|| token_of_classes(&element.get_attribute("class").unwrap_or_default()));
+        if let Some(token) = token {
+            // A plain heading or paragraph inside a surface has its own colour.
+            return Some(match own {
+                Some(own) if element != leaf => (leaf, own),
+                _ => (element, token),
+            });
+        }
+        next = element.parent_element();
+    }
+    Some((leaf, own.unwrap_or("bg")))
 }
 
-fn role_name(token: &str) -> String {
-    match token {
-        "bg-dim" => "bg_dim",
-        "ok" => "success",
-        "warn" => "warning",
-        "err" => "error",
-        "kw" => "keyword",
-        "str" => "string",
-        "num" => "number",
-        "con" => "constant",
-        "cmt" => "comment",
-        "fn" => "function",
-        "mth" => "method",
-        "typ" => "type",
-        "cls" => "class",
-        "nsp" => "namespace",
-        "var" => "variable",
-        "prm" => "parameter",
-        "prop" => "property",
-        "op" => "operator",
-        "punc" => "punctuation",
-        "mac" => "macro",
-        other => other,
+fn tag_token(tag: &str) -> Option<&'static str> {
+    match tag {
+        "H1" | "H2" | "H3" | "TD" | "SUMMARY" => Some("text"),
+        "P" | "A" | "BUTTON" => Some("muted"),
+        "TH" | "SMALL" => Some("faint"),
+        _ => None,
     }
-    .to_string()
+}
+
+fn known_token(name: &str) -> Option<&'static str> {
+    TOKENS
+        .iter()
+        .find(|(token, _)| *token == name)
+        .map(|(token, _)| *token)
+}
+
+fn token_of_classes(classes: &str) -> Option<&'static str> {
+    let has = |name: &str| classes.split_whitespace().any(|class| class == name);
+    CLASS_TOKENS
+        .iter()
+        .find(|(class, _)| has(class))
+        .map(|(_, token)| *token)
+        .or_else(|| classes.split_whitespace().find_map(known_token))
+}
+
+/// The scene variables and the token each one shows.
+const TOKENS: &[(&str, &str)] = &[
+    ("bg", "bg"),
+    ("bg-dim", "bgDim"),
+    ("surface", "surface"),
+    ("overlay", "overlay"),
+    ("border", "border"),
+    ("text", "text"),
+    ("muted", "muted"),
+    ("faint", "faint"),
+    ("accent", "accent"),
+    ("ok", "success"),
+    ("warn", "warning"),
+    ("err", "error"),
+    ("info", "info"),
+    ("kw", "keyword"),
+    ("str", "string"),
+    ("num", "number"),
+    ("con", "constant"),
+    ("cmt", "comment"),
+    ("fn", "function"),
+    ("mth", "method"),
+    ("typ", "type"),
+    ("cls", "class"),
+    ("nsp", "namespace"),
+    ("var", "variable"),
+    ("prm", "parameter"),
+    ("prop", "property"),
+    ("op", "operator"),
+    ("punc", "punctuation"),
+    ("mac", "macro"),
+];
+
+fn role_name(token: &str) -> &'static str {
+    TOKENS
+        .iter()
+        .find(|(name, _)| *name == token)
+        .map_or("", |(_, role)| role)
+}
+
+fn token_hex(p: &Palette, token: &str) -> String {
+    let role = role_name(token);
+    let neutral = NeutralKey::ALL.iter().find(|k| k.as_str() == role);
+    let text = TextKey::ALL.iter().find(|k| k.as_str() == role);
+    let semantic = SemanticKey::ALL.iter().find(|k| k.as_str() == role);
+    let syntax = SyntaxKey::ALL.iter().find(|k| k.as_str() == role);
+    neutral
+        .map(|k| p.neutral.get(*k))
+        .or(text.map(|k| p.text.get(*k)))
+        .or(semantic.map(|k| p.semantic_color(*k)))
+        .or(syntax.map(|k| p.syntax_color(*k)))
+        .map(oklch_to_hex)
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use themr_engine::preset;
+
+    #[test]
+    fn every_scene_token_resolves_and_has_help() {
+        let p = preset("Wana Dark").unwrap();
+        for (token, role) in TOKENS {
+            assert!(token_hex(&p, token).starts_with('#'), "{token}");
+            assert!(role_help::find(role).is_some(), "{role}");
+            assert_eq!(known_token(token), Some(*token));
+        }
+        for (class, token) in CLASS_TOKENS {
+            assert!(TOKENS.iter().any(|(t, _)| t == token), "{class}");
+        }
+        assert_eq!(token_of_classes("comp-btn primary"), Some("accent"));
+        assert_eq!(token_of_classes("pill warn"), Some("warn"));
+        let css = |token| role_help::find(role_name(token)).unwrap().css_name();
+        assert_eq!(css("kw"), "--syntax-keyword");
+        assert_eq!(css("bg-dim"), "--bgDim");
+    }
+
+    #[test]
+    fn a_font_name_cannot_add_a_declaration_to_a_scene() {
+        let mut p = preset("Wana Dark").unwrap();
+        p.foundations.typography.sans = "x;background:url(//evil)".into();
+        let vars = scene_vars(&p);
+        assert!(!vars.contains("url("), "{vars}");
+    }
 }

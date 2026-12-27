@@ -1804,6 +1804,7 @@ dependencies = [
 name = "themr-engine"
 version = "0.7.0"
 dependencies = [
+ "schemars",
  "serde",
  "serde_json",
 ]

@@ -4,11 +4,12 @@
 //! by default: Allow Direct Co-Edit starts unchecked.
 
 use leptos::prelude::*;
-use themr_engine::{HueKey, Palette, SemanticKey, oklch_to_hex};
+use themr_engine::live::{changed_tokens, palette_from_value};
+use themr_engine::{HueKey, Palette, SemanticKey, audit, oklch_to_hex};
 
 use crate::components::compare_workspace::MiniPreviewCard;
 use crate::components::icon::Icon;
-use crate::live::{LiveClient, proposal_palette};
+use crate::live::{LiveClient, proposal_result};
 use crate::state::Studio;
 
 fn swatch_strip(p: &Palette) -> Vec<(&'static str, String)> {
@@ -79,16 +80,8 @@ pub fn LivePanel(open: RwSignal<bool>, studio: Studio, live: LiveClient) -> impl
                                 <h3>"Bridge connection"</h3>
                                 <p>"Connect to a local `themr bridge` process on 127.0.0.1. Studio stays completely offline until you connect."</p>
                             </div>
-                            <span class="live-pill" class:on=move || live.connected.get()>
-                                {move || {
-                                    if live.connected.get() {
-                                        "Connected"
-                                    } else if live.connecting.get() {
-                                        "Connecting…"
-                                    } else {
-                                        "Offline"
-                                    }
-                                }}
+                            <span class="live-pill" role="status" class:on=move || live.connected.get() && !live.retrying.get()>
+                                {move || live.status()}
                             </span>
                         </div>
 
@@ -143,7 +136,7 @@ pub fn LivePanel(open: RwSignal<bool>, studio: Studio, live: LiveClient) -> impl
                                         live.set_allow_direct(event_target_checked(&ev), studio);
                                     }
                                 />
-                                <span>"Allow Direct Co-Edit (OFF = proposal-first)"</span>
+                                <span>"Let agents edit directly (off: they propose, you apply)"</span>
                             </label>
                         </div>
 
@@ -185,7 +178,8 @@ pub fn LivePanel(open: RwSignal<bool>, studio: Studio, live: LiveClient) -> impl
                             if props.is_empty() {
                                 view! { <p class="sub">"No pending proposals."</p> }.into_any()
                             } else {
-                                let before_strip = swatch_strip(&active.get());
+                                let ours = active.get();
+                                let before_strip = swatch_strip(&ours);
                                 view! {
                                     <div class="proposal-list">
                                         {props.into_iter().map(|prop| {
@@ -194,21 +188,38 @@ pub fn LivePanel(open: RwSignal<bool>, studio: Studio, live: LiveClient) -> impl
                                             let id_preview_card = prop.id.clone();
                                             let id_apply = prop.id.clone();
                                             let id_dismiss = prop.id.clone();
-                                            let after_pal = proposal_palette(&prop);
+                                            // What pressing Apply gives now, not the palette the agent
+                                            // sent: edits made since then stay.
+                                            let after_pal = proposal_result(&prop, &ours);
                                             let after_for_preview = after_pal.clone();
                                             let before = before_strip.clone();
-                                            let fails_after = prop.failures_after;
+                                            let fails_after = after_pal.as_ref().map_or(prop.failures_after, |p| audit(p).failures());
+                                            let fails_before = audit(&ours).failures();
+                                            let overlap = palette_from_value(&prop.base_palette)
+                                                .map(|base| changed_tokens(&base, &ours))
+                                                .unwrap_or_default()
+                                                .into_iter()
+                                                .filter(|token| prop.changes.contains(token))
+                                                .collect::<Vec<_>>();
                                             view! {
                                                 <article class="proposal-card">
                                                     <div class="proposal-head">
                                                         <span class="agent-badge"><strong>{prop.agent.clone()}</strong></span>
                                                         <h4>{prop.title.clone()}</h4>
                                                         <span class="proposal-delta">
-                                                            {format!("fails: {} → {}", prop.failures_before, prop.failures_after)}
+                                                            {format!("fails: {fails_before} → {fails_after}")}
                                                         </span>
                                                     </div>
                                                     {(!prop.rationale.is_empty()).then(|| view! {
                                                         <p class="sub">{prop.rationale.clone()}</p>
+                                                    })}
+                                                    {(!prop.changes.is_empty()).then(|| view! {
+                                                        <p class="sub">{format!("Changes {}", prop.changes.join(", "))}</p>
+                                                    })}
+                                                    {(!overlap.is_empty()).then(|| view! {
+                                                        <p class="fusion-warn">
+                                                            {format!("Replaces your newer edit of {}", overlap.join(", "))}
+                                                        </p>
                                                     })}
                                                     {after_pal.map(|after| {
                                                         let after_strip = swatch_strip(&after);
@@ -249,14 +260,14 @@ pub fn LivePanel(open: RwSignal<bool>, studio: Studio, live: LiveClient) -> impl
                                                             type="button"
                                                             class="btn tiny"
                                                             on:click=move |_| {
-                                                                live.resolve_proposal(id_apply.clone(), "accept", studio);
+                                                                live.accept(&id_apply, studio);
                                                             }
                                                         >"Apply (1 undo step)"</button>
                                                         <button
                                                             type="button"
                                                             class="btn tiny"
                                                             on:click=move |_| {
-                                                                live.resolve_proposal(id_dismiss.clone(), "dismiss", studio);
+                                                                live.dismiss(&id_dismiss);
                                                             }
                                                         >"Dismiss"</button>
                                                     </div>

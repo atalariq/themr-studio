@@ -7,7 +7,7 @@
 //! contract, and anything else belongs to the consumer's own tooling.
 
 use crate::color::Oklch;
-use crate::export::base16::base24_slots;
+use crate::export::base16::{author, base24_slots};
 use crate::model::Palette;
 
 pub fn base24_json(p: &Palette) -> String {
@@ -16,6 +16,10 @@ pub fn base24_json(p: &Palette) -> String {
     out.push_str(&format!(
         "  \"name\": {},\n",
         serde_json::to_string(&p.name).unwrap()
+    ));
+    out.push_str(&format!(
+        "  \"author\": {},\n",
+        serde_json::to_string(author(p)).unwrap()
     ));
     out.push_str(&format!(
         "  \"variant\": {},\n",
@@ -27,7 +31,17 @@ pub fn base24_json(p: &Palette) -> String {
             "  {}: {}{}\n",
             serde_json::to_string(key).unwrap_or_default(),
             serde_json::to_string(value).unwrap_or_default(),
-            if i + 1 == slots.len() { "" } else { "," }
+            if i + 1 == slots.len() && p.slot_map.is_empty() {
+                ""
+            } else {
+                ","
+            }
+        ));
+    }
+    if !p.slot_map.is_empty() {
+        out.push_str(&format!(
+            "  \"slot_map\": {}\n",
+            serde_json::to_string(&p.slot_map).unwrap_or_default()
         ));
     }
     out.push('}');
@@ -101,9 +115,8 @@ base17: \"f39bb3\"\n";
 
     #[test]
     fn imported_wana_primitives_survive_export() {
-        // base00..05 and the hue slots come back exactly. 06, 07, 10, 11 and
-        // the brights are derived by the workbench, so a hand-authored file
-        // that picks its own values there will not round-trip byte for byte.
+        // The slots the workbench would derive (06, 07, 10-17) come back too,
+        // as long as the token they derive from has not been edited.
         let p = crate::import::import_scheme(WANA_DARK, Some("Wana Dark")).unwrap();
         let out = crate::export::base16::base24_yaml(&p);
         for (slot, hex) in [
@@ -113,7 +126,10 @@ base17: \"f39bb3\"\n";
             ("base03", "a89984"),
             ("base04", "bdae93"),
             ("base05", "ebdbb2"),
+            ("base07", "fbf1c7"),
             ("base08", "fe8b89"),
+            ("base11", "161616"),
+            ("base17", "f39bb3"),
             ("base0F", "bb8e6e"),
         ] {
             assert!(out.contains(&format!("{slot}: \"{hex}\"")), "{slot}\n{out}");

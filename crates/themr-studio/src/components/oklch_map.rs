@@ -5,11 +5,11 @@
 use leptos::prelude::*;
 use themr_engine::map::{Group, MapPoint, deltas, gamut_outline, mean_delta, points};
 use themr_engine::model::ladder_steps;
-use themr_engine::{HueKey, NeutralKey, Palette, PrimitiveKey, preset, preset_names};
+use themr_engine::{HueKey, LADDER_FLOOR, NeutralKey, Palette, PrimitiveKey};
 
 use crate::components::icon::Icon;
+use crate::components::palette_options::PaletteOptions;
 use crate::state::{Studio, Workspace};
-use crate::storage;
 
 /// Chroma at the plot's right edge and the wheel's rim; sRGB tops out near 0.32.
 const C_MAX: f64 = 0.34;
@@ -17,10 +17,6 @@ const REF_SLOTS: usize = 3;
 /// Dash patterns tell the references apart without relying on colour alone.
 const REF_DASH: [&str; REF_SLOTS] = ["3 2", "1 2", "6 3"];
 const REF_MARK: [&str; REF_SLOTS] = ["dashed", "dotted", "long dash"];
-
-fn reference(name: &str) -> Option<Palette> {
-    preset(name).or_else(|| storage::load(name))
-}
 
 fn key_label(key: PrimitiveKey) -> String {
     key.as_str().to_string()
@@ -53,7 +49,7 @@ pub fn OklchMap(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoView
         refs.iter()
             .map(|r| {
                 let name = r.get();
-                (!name.is_empty()).then(|| reference(&name)).flatten()
+                studio.resolve(&name)
             })
             .collect::<Vec<Option<Palette>>>()
     });
@@ -68,14 +64,6 @@ pub fn OklchMap(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoView
             .collect::<Vec<_>>()
             .join(" ")
     });
-
-    let reference_options = move || {
-        let mut names: Vec<String> = preset_names().iter().map(|s| s.to_string()).collect();
-        names.extend(storage::saved_names());
-        names.sort_unstable_by_key(|n| n.to_lowercase());
-        names.dedup();
-        names
-    };
 
     let summary = move || {
         let p = pts.get();
@@ -179,16 +167,15 @@ pub fn OklchMap(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoView
             .map(|(i, k)| {
                 let c = p.neutral.get(*k);
                 let hex = themr_engine::oklch_to_hex(c);
-                let step = steps.get(i).map(|s| s.d);
-                let thin = step.is_some_and(|d| d < 0.02);
+                let step = steps.get(i).cloned();
                 view! {
                     <li>
                         <span class="map-swatch" style=format!("background:{hex}")></span>
                         <span class="map-key">{k.as_str()}</span>
                         <span class="map-val">"L "{fmt3(c.l)}</span>
-                        {step.map(|d| view! {
-                            <span class="map-val" class:fail=thin>
-                                "ΔE→next "{fmt3(d)}{if thin { " (too close)" } else { "" }}
+                        {step.map(|s| view! {
+                            <span class="map-val" class:fail=!s.pass()>
+                                "ΔE→next "{fmt3(s.d)}{if s.pass() { "" } else { " (too close)" }}
                             </span>
                         })}
                     </li>
@@ -269,12 +256,9 @@ pub fn OklchMap(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoView
                     view! {
                         <label>
                             {format!("Reference {} ({})", slot + 1, REF_MARK[slot])}
-                            <select prop:value=move || sig.get()
-                                on:change=move |ev| sig.set(event_target_value(&ev))>
-                                <option value="">"None"</option>
-                                {reference_options().into_iter().map(|n| view! {
-                                    <option value=n.clone()>{n.clone()}</option>
-                                }).collect_view()}
+                            <select on:change=move |ev| sig.set(event_target_value(&ev))>
+                                <option value="" prop:selected=move || sig.with(String::is_empty)>"None"</option>
+                                <PaletteOptions studio selected=sig/>
                             </select>
                         </label>
                     }
@@ -325,7 +309,7 @@ pub fn OklchMap(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoView
                 </figure>
                 <figure class="map-ladder">
                     <ul>{ladder}</ul>
-                    <figcaption>"Neutral ladder: even steps feel calm; ΔE under 0.02 reads as one colour."</figcaption>
+                    <figcaption>{format!("Neutral ladder: even steps feel calm; ΔE under {LADDER_FLOOR} reads as one colour.")}</figcaption>
                 </figure>
             </div>
 

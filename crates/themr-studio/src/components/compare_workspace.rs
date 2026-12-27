@@ -5,20 +5,15 @@
 //! transfer applies to the active WIP in a single undo step.
 
 use leptos::prelude::*;
+use themr_engine::map::primitive_keys;
 use themr_engine::{
-    HueKey, NeutralKey, Palette, SemanticKey, SyntaxKey, TextKey, compare_palettes, oklch_to_hex,
-    preset, preset_names,
+    CompareCell, HueKey, Palette, PrimitiveKey, SemanticKey, SyntaxKey, compare_palettes,
+    oklch_to_hex,
 };
 
 use crate::components::icon::Icon;
-use crate::state::{Studio, Workspace};
-use crate::storage;
-
-fn sorted_presets() -> Vec<&'static str> {
-    let mut names = preset_names().to_vec();
-    names.sort_by_key(|n| n.to_lowercase());
-    names
-}
+use crate::components::palette_options::PaletteOptions;
+use crate::state::{ACTIVE_SOURCE, Studio, Workspace};
 
 fn mini_card_style(p: &Palette) -> String {
     let bg = oklch_to_hex(p.neutral.bg);
@@ -87,17 +82,71 @@ pub fn MiniPreviewCard(palette: Palette, subtitle: String) -> impl IntoView {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Layer {
+    Neutrals,
+    Text,
+    Accents,
+}
+
+impl Layer {
+    const ALL: [Self; 3] = [Self::Neutrals, Self::Text, Self::Accents];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Neutrals => "neutrals",
+            Self::Text => "text",
+            Self::Accents => "accents",
+        }
+    }
+
+    fn button(self) -> &'static str {
+        match self {
+            Self::Neutrals => "Neutrals → WIP",
+            Self::Text => "Text → WIP",
+            Self::Accents => "Accents → WIP",
+        }
+    }
+
+    fn holds(self, key: PrimitiveKey) -> bool {
+        matches!(
+            (self, key),
+            (Self::Neutrals, PrimitiveKey::Neutral(_))
+                | (Self::Text, PrimitiveKey::Text(_))
+                | (Self::Accents, PrimitiveKey::Hue(_))
+        )
+    }
+}
+
+fn column_name(index: usize, name: &str) -> String {
+    if index == 0 {
+        format!("{name} (active)")
+    } else {
+        name.to_string()
+    }
+}
+
+fn cell_values(cell: &CompareCell, with_distance: bool) -> impl IntoView + use<> {
+    let c = cell.oklch;
+    let distance = with_distance.then(|| {
+        format!(
+            "ΔE {:.3} ({:+.2}L {:+.3}C)",
+            cell.delta_e_from_primary, cell.dl, cell.dc
+        )
+    });
+    view! {
+        <span class="map-swatch" style=format!("background:{}", cell.hex)></span>
+        <div class="cmp-cell-meta">
+            <code>{cell.hex.clone()}</code>
+            <span class="map-val">{format!("L {:.2} C {:.3} h {:.0}", c.l, c.c, c.h)}</span>
+            {distance.map(|text| view! { <span class="map-val">{text}</span> })}
+        </div>
+    }
+}
+
 #[component]
 pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl IntoView {
-    let presets = sorted_presets();
     let active = Memo::new(move |_| studio.history.get().present);
-
-    // Prune any unresolvable/deleted draft names instead of silently substituting Nord.
-    Effect::new(move |_| {
-        let _drafts = studio.drafts.get();
-        let _saved = studio.saved.get();
-        studio.prune_unresolved_lists();
-    });
 
     // Resolve all compared palettes: [active, col2, col3, ...].
     let compared_palettes = Memo::new(move |_| {
@@ -106,17 +155,14 @@ pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl 
         let mut out = Vec::with_capacity(1 + names.len());
         out.push(cur);
         for name in names {
-            if let Some(resolved) = storage::resolve_any(&name) {
-                out.push(resolved);
-            }
-        }
-        if out.len() < 2 {
-            out.push(preset("Nord").expect("Nord preset ships"));
+            out.extend(studio.resolve(&name));
         }
         out
     });
 
     let matrix = Memo::new(move |_| compare_palettes(&compared_palettes.get()).ok());
+
+    let columns = Memo::new(move |_| studio.compare_names.with(Vec::len));
 
     let add_column = move |_: leptos::ev::MouseEvent| {
         let mut names = studio.compare_names.get_untracked();
@@ -158,38 +204,25 @@ pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl 
     };
 
     let send_to_fusion = move |_| {
-        let mut sources = vec!["__active__".to_string()];
+        let mut sources = vec![ACTIVE_SOURCE.to_string()];
         sources.extend(studio.compare_names.get_untracked().into_iter().take(5));
         studio.fusion_sources.set(sources);
         workspace.set(Workspace::Fusion);
     };
 
-    let take_layer = move |col_idx: usize, layer: &'static str| {
+    let take_layer = move |col_idx: usize, layer: Layer| {
         let list = compared_palettes.get_untracked();
         let Some(src) = list.get(col_idx) else {
             return;
         };
+        studio.commit_drag();
         let mut next = studio.palette_untracked();
-        match layer {
-            "neutrals" => {
-                for k in NeutralKey::ALL {
-                    next.neutral.set(*k, src.neutral.get(*k));
-                }
-            }
-            "text" => {
-                for k in TextKey::ALL {
-                    next.text.set(*k, src.text.get(*k));
-                }
-            }
-            "accents" => {
-                for k in HueKey::ALL {
-                    next.hues.set(*k, src.hues.get(*k));
-                }
-            }
-            _ => return,
+        // One key at a time, so the mode follows a new background.
+        for key in primitive_keys().into_iter().filter(|key| layer.holds(*key)) {
+            next.set_primitive(key, src.primitive(key));
         }
         studio.commit_edit(next);
-        studio.say(format!("copied {layer} from {} → WIP", src.name));
+        studio.say(format!("copied {} from {} → WIP", layer.name(), src.name));
     };
 
     view! {
@@ -230,82 +263,45 @@ pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl 
                     <span class="sub">"Column 1 · Active"</span>
                     <strong>{move || active.get().name}</strong>
                 </div>
-                {move || {
-                    let names = studio.compare_names.get();
-                    let can_remove = names.len() > 1;
-                    let drafts = studio.drafts.get();
-                    let saved = studio.saved.get();
-                    let presets_ref = presets.clone();
-                    names
-                        .into_iter()
-                        .enumerate()
-                        .map(move |(idx, selected)| {
-                            let drafts = drafts.clone();
-                            let saved = saved.clone();
-                            let presets_inner = presets_ref.clone();
-                            let col_num = idx + 2;
-                            view! {
-                                <div class="compare-col-ctrl">
-                                    <div class="compare-col-top">
-                                        <label for=format!("cmp-col-{idx}")>{format!("Column {col_num}")}</label>
-                                        <Show when=move || can_remove>
-                                            <button
-                                                type="button"
-                                                class="btn tiny"
-                                                aria-label=format!("Remove column {col_num}")
-                                                on:click=move |_| remove_column(idx)
-                                            >"× Remove"</button>
-                                        </Show>
-                                    </div>
-                                    <select
-                                        id=format!("cmp-col-{idx}")
-                                        prop:value=selected
-                                        on:change=move |ev| set_column(idx, event_target_value(&ev))
-                                    >
-                                        {(!drafts.is_empty()).then(|| view! {
-                                            <optgroup label="WIP Drafts">
-                                                {drafts.into_iter().map(|n| {
-                                                    let val = n.clone();
-                                                    view! { <option value=val>{n}</option> }
-                                                }).collect_view()}
-                                            </optgroup>
-                                        })}
-                                        {(!saved.is_empty()).then(|| view! {
-                                            <optgroup label="Saved">
-                                                {saved.into_iter().map(|n| {
-                                                    let val = n.clone();
-                                                    view! { <option value=val>{n}</option> }
-                                                }).collect_view()}
-                                            </optgroup>
-                                        })}
-                                        <optgroup label="Built-in Presets">
-                                            {presets_inner.iter().map(|n| view! {
-                                                <option value=*n>{*n}</option>
-                                            }).collect_view()}
-                                        </optgroup>
-                                    </select>
-                                    <div class="compare-layer-btns">
-                                        <button
-                                            type="button"
-                                            class="btn tiny"
-                                            on:click=move |_| take_layer(idx + 1, "neutrals")
-                                        >"Neutrals → WIP"</button>
-                                        <button
-                                            type="button"
-                                            class="btn tiny"
-                                            on:click=move |_| take_layer(idx + 1, "text")
-                                        >"Text → WIP"</button>
-                                        <button
-                                            type="button"
-                                            class="btn tiny"
-                                            on:click=move |_| take_layer(idx + 1, "accents")
-                                        >"Accents → WIP"</button>
-                                    </div>
-                                </div>
-                            }
-                        })
-                        .collect_view()
-                }}
+                // Rows are keyed by position, so changing a column keeps focus in
+                // its select.
+                {move || (0..columns.get()).map(|idx| {
+                    let number = idx + 2;
+                    let selected = Signal::derive(move || {
+                        studio.compare_names.with(|n| n.get(idx).cloned().unwrap_or_default())
+                    });
+                    view! {
+                        <div class="compare-col-ctrl">
+                            <div class="compare-col-top">
+                                <label for=format!("cmp-col-{idx}")>{format!("Column {number}")}</label>
+                                <Show when=move || { columns.get() > 1 }>
+                                    <button
+                                        type="button"
+                                        class="btn tiny"
+                                        aria-label=format!("Remove column {number}")
+                                        on:click=move |_| remove_column(idx)
+                                    >"× Remove"</button>
+                                </Show>
+                            </div>
+                            <select
+                                id=format!("cmp-col-{idx}")
+                                on:change=move |ev| set_column(idx, event_target_value(&ev))
+                            >
+                                <PaletteOptions studio selected/>
+                            </select>
+                            <div class="compare-layer-btns">
+                                {Layer::ALL.into_iter().map(|layer| view! {
+                                    <button
+                                        type="button"
+                                        class="btn tiny"
+                                        aria-label=move || format!("{} from {}", layer.button(), selected.get())
+                                        on:click=move |_| take_layer(idx + 1, layer)
+                                    >{layer.button()}</button>
+                                }).collect_view()}
+                            </div>
+                        </div>
+                    }
+                }).collect_view()}
             </div>
 
             <div class="compare-cards">
@@ -328,7 +324,7 @@ pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl 
 
             {move || {
                 let Some(m) = matrix.get() else {
-                    return view! { <p class="sub">"Add at least two palettes to compare."</p> }.into_any();
+                    return view! { <p class="sub">"None of the chosen palettes can be read."</p> }.into_any();
                 };
                 view! {
                     <div class="compare-scoreboard">
@@ -337,15 +333,15 @@ pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl 
                             <table class="map-table compare-table">
                                 <thead>
                                     <tr>
-                                        <th>"Metric"</th>
+                                        <th scope="col">"Metric"</th>
                                         {m.palettes.iter().enumerate().map(|(i, p)| view! {
-                                            <th>{if i == 0 { format!("{} (active)", p.name) } else { p.name.clone() }}</th>
+                                            <th scope="col">{column_name(i, &p.name)}</th>
                                         }).collect_view()}
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td>"Audit fails"</td>
+                                        <th scope="row">"Audit fails"</th>
                                         {m.palettes.iter().map(|p| view! {
                                             <td class:fail=p.fail_count != 0>
                                                 {format!("{}/{} fails", p.fail_count, p.total_checks)}
@@ -353,25 +349,25 @@ pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl 
                                         }).collect_view()}
                                     </tr>
                                     <tr>
-                                        <td>"text / bg"</td>
+                                        <th scope="row">"text / bg"</th>
                                         {m.palettes.iter().map(|p| view! {
                                             <td>{format!("{:.2}:1", p.text_bg_ratio)}</td>
                                         }).collect_view()}
                                     </tr>
                                     <tr>
-                                        <td>"accent / bg"</td>
+                                        <th scope="row">"accent / bg"</th>
                                         {m.palettes.iter().map(|p| view! {
                                             <td>{format!("{:.2}:1", p.accent_bg_ratio)}</td>
                                         }).collect_view()}
                                     </tr>
                                     <tr>
-                                        <td>"Worst ratio"</td>
+                                        <th scope="row">"Worst ratio"</th>
                                         {m.palettes.iter().map(|p| view! {
                                             <td>{format!("{:.2}:1", p.worst_ratio)}</td>
                                         }).collect_view()}
                                     </tr>
                                     <tr>
-                                        <td>"Neutral ladder"</td>
+                                        <th scope="row">"Neutral ladder"</th>
                                         {m.palettes.iter().map(|p| view! {
                                             <td class:fail=!p.ladder_pass>
                                                 {if p.ladder_pass { "pass" } else { "flat step" }}
@@ -379,7 +375,7 @@ pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl 
                                         }).collect_view()}
                                     </tr>
                                     <tr>
-                                        <td>"Mean ΔE vs active"</td>
+                                        <th scope="row">"Mean ΔE vs active"</th>
                                         {m.palettes.iter().enumerate().map(|(i, p)| view! {
                                             <td>{if i == 0 { "—".to_string() } else { format!("{:.3}", p.mean_delta_from_primary) }}</td>
                                         }).collect_view()}
@@ -388,75 +384,60 @@ pub fn CompareWorkspace(studio: Studio, workspace: RwSignal<Workspace>) -> impl 
                             </table>
                         </div>
                     </div>
-
-                    <div class="compare-matrix">
-                        <h3>"17 Primitives · OKLCH, Hex & ΔE"</h3>
-                        <div class="table-wrap">
-                            <table class="map-table compare-table">
-                                <thead>
-                                    <tr>
-                                        <th>"Primitive"</th>
-                                        {m.palettes.iter().enumerate().map(|(i, p)| view! {
-                                            <th>{if i == 0 { format!("{} (active)", p.name) } else { p.name.clone() }}</th>
-                                        }).collect_view()}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {m.rows.into_iter().map(|row| {
-                                        let key = row.key;
-                                        view! {
-                                            <tr>
-                                                <td class="map-key">{key.as_str()}</td>
-                                                {row.cells.into_iter().enumerate().map(|(col_idx, cell)| {
-                                                    let c = cell.oklch;
-                                                    let hex = cell.hex.clone();
-                                                    view! {
-                                                        <td>
-                                                            <div class="cmp-cell">
-                                                                <span class="map-swatch" style=format!("background:{hex}")></span>
-                                                                <div class="cmp-cell-meta">
-                                                                    <code>{hex}</code>
-                                                                    <span class="map-val">
-                                                                        {format!("L {:.2} C {:.3} h {:.0}", c.l, c.c, c.h)}
-                                                                    </span>
-                                                                    {if col_idx > 0 {
-                                                                        Some(view! {
-                                                                            <span class="map-val">
-                                                                                {format!("ΔE {:.3} ({:+.2}L {:+.3}C)", cell.delta_e_from_primary, cell.dl, cell.dc)}
-                                                                            </span>
-                                                                        })
-                                                                    } else {
-                                                                        None
-                                                                    }}
-                                                                </div>
-                                                                {if col_idx > 0 {
-                                                                    Some(view! {
-                                                                        <button
-                                                                            type="button"
-                                                                            class="btn tiny"
-                                                                            title=format!("Pick {} into active WIP", key.as_str())
-                                                                            on:click=move |_| {
-                                                                                studio.set_primitive_commit(key, c);
-                                                                                studio.say(format!("picked {} → WIP", key.as_str()));
-                                                                            }
-                                                                        >"Pick → WIP"</button>
-                                                                    })
-                                                                } else {
-                                                                    None
-                                                                }}
-                                                            </div>
-                                                        </td>
-                                                    }
-                                                }).collect_view()}
-                                            </tr>
-                                        }
-                                    }).collect_view()}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
                 }.into_any()
             }}
+
+            <div class="compare-matrix">
+                <h3>"17 primitives · OKLCH, hex and ΔE"</h3>
+                <div class="table-wrap">
+                    <table class="map-table compare-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">"Primitive"</th>
+                                {move || compared_palettes.with(|list| {
+                                    list.iter().enumerate().map(|(i, p)| view! {
+                                        <th scope="col">{column_name(i, &p.name)}</th>
+                                    }).collect_view()
+                                })}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {primitive_keys().into_iter().enumerate().map(|(row, key)| view! {
+                                <tr>
+                                    <th scope="row" class="map-key">{key.as_str()}</th>
+                                    // Only the values are reactive: a pick must
+                                    // not replace the button that has focus.
+                                    {move || (0..=columns.get()).map(|col| {
+                                        let cell = Memo::new(move |_| matrix.with(|m| {
+                                            m.as_ref()?.rows.get(row)?.cells.get(col).cloned()
+                                        }));
+                                        view! {
+                                            <td>
+                                                <div class="cmp-cell">
+                                                    {move || cell.get().map(|c| cell_values(&c, col > 0))}
+                                                    {(col > 0).then(|| view! {
+                                                        <button
+                                                            type="button"
+                                                            class="btn tiny"
+                                                            aria-label=format!("Pick → WIP: {} from column {}", key.as_str(), col + 1)
+                                                            on:click=move |_| {
+                                                                if let Some(c) = cell.get_untracked() {
+                                                                    studio.set_primitive_commit(key, c.oklch);
+                                                                    studio.say(format!("picked {} → WIP", key.as_str()));
+                                                                }
+                                                            }
+                                                        >"Pick → WIP"</button>
+                                                    })}
+                                                </div>
+                                            </td>
+                                        }
+                                    }).collect_view()}
+                                </tr>
+                            }).collect_view()}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
     }
 }

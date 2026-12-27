@@ -1,7 +1,7 @@
 //! OKLab / OKLCH (Björn Ottosson), zero dependencies.
 //!
-//! `l` is perceptual lightness in 0..1, `c` chroma (0..0.4 is the useful sRGB
-//! range), `h` hue in degrees. Hex is a rendering target, never the source.
+//! `l` is perceptual lightness in 0..1, `c` chroma (sRGB tops out near 0.32),
+//! `h` hue in degrees. Hex is a rendering target, never the source.
 
 use serde::{Deserialize, Serialize};
 
@@ -172,10 +172,16 @@ pub fn luminance(rgb: Rgb) -> f64 {
         + 0.0722 * srgb_to_linear(rgb[2])
 }
 
-/// WCAG 2.x contrast ratio for two OKLCH colours.
+/// Snap to the 8-bit channels a hex export holds.
+fn quantize(rgb: Rgb) -> Rgb {
+    rgb.map(|v| (v * 255.0).round() / 255.0)
+}
+
+/// WCAG 2.x contrast ratio for two OKLCH colours, measured on the hex they
+/// export as: a pair that passes here cannot miss its floor in a file.
 pub fn contrast(a: Oklch, b: Oklch) -> f64 {
-    let la = luminance(oklch_to_rgb(a));
-    let lb = luminance(oklch_to_rgb(b));
+    let la = luminance(quantize(oklch_to_rgb(a)));
+    let lb = luminance(quantize(oklch_to_rgb(b)));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
@@ -223,30 +229,41 @@ pub fn max_chroma(l: f64, h: f64, eps: f64) -> f64 {
     lo
 }
 
-/// Find the lightness that hits a contrast target against `bg`, keeping chroma
-/// and hue. This is how a contrast fix should move: lightness first.
-pub fn fit_lightness(c: f64, h: f64, bg: Oklch, target: f64, mode: &str) -> (f64, f64) {
-    let light = mode == "light";
-    let mut lo = if light { 0.05 } else { 0.45 };
-    let mut hi = if light { 0.95 } else { 0.99 };
-    let mut best = if light { hi } else { lo };
-    for _ in 0..30 {
-        let mid = (lo + hi) / 2.0;
-        let ratio = contrast(Oklch::new(mid, c, h), bg);
-        if ratio >= target {
-            best = mid;
-            if light {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        } else if light {
-            hi = mid;
-        } else {
-            lo = mid;
-        }
+/// The colour kept inside sRGB by chroma alone; lightness and hue stay put.
+pub fn clamp_chroma(o: Oklch) -> Oklch {
+    if in_gamut(oklch_to_linear(o), 1e-6) {
+        return o;
     }
-    (best, contrast(Oklch::new(best, c, h), bg))
+    let ceiling = (max_chroma(o.l, o.h, 1e-4) - 1e-4).max(0.0);
+    Oklch::new(o.l, ceiling.min(o.c), o.h)
+}
+
+/// Move lightness until `fg` reaches `target` against `bg`, keeping hue, and
+/// chroma as far as sRGB allows at the new lightness.
+///
+/// The search heads away from the background first (lighter on dark, darker on
+/// light) and turns round when that end cannot reach the target. `None` means
+/// neither end can.
+pub fn fit_lightness(fg: Oklch, bg: Oklch, target: f64) -> Option<Oklch> {
+    let at = |l: f64| clamp_chroma(Oklch::new(l, fg.c, fg.h));
+    let search = |lighter: bool| {
+        // `near` fails or is the background itself, `far` is black or white.
+        let (mut near, mut far) = (bg.l, if lighter { 1.0 } else { 0.0 });
+        if contrast(at(far), bg) < target {
+            return None;
+        }
+        for _ in 0..30 {
+            let mid = (near + far) / 2.0;
+            if contrast(at(mid), bg) >= target {
+                far = mid;
+            } else {
+                near = mid;
+            }
+        }
+        Some(at(far))
+    };
+    let lighter = bg.l < 0.5;
+    search(lighter).or_else(|| search(!lighter))
 }
 
 fn trim_zeros(s: String) -> String {
@@ -451,7 +468,8 @@ mod tests {
     #[test]
     fn fit_lightness_lands_on_the_requested_target() {
         let bg = hex_to_oklch("#282828");
-        let (l, ratio) = fit_lightness(0.1, 150.0, bg, 4.5, "dark");
+        let fit = fit_lightness(Oklch::new(0.3, 0.1, 150.0), bg, 4.5).unwrap();
+        let (l, ratio) = (fit.l, contrast(fit, bg));
         assert!(ratio >= 4.5);
         assert!(contrast(Oklch::new(l - 0.02, 0.1, 150.0), bg) < 4.5);
     }
@@ -459,7 +477,8 @@ mod tests {
     #[test]
     fn fit_lightness_returns_the_lightest_passing_value() {
         let bg = hex_to_oklch("#fffcf0");
-        let (l, ratio) = fit_lightness(0.1, 150.0, bg, 4.5, "light");
+        let fit = fit_lightness(Oklch::new(0.9, 0.1, 150.0), bg, 4.5).unwrap();
+        let (l, ratio) = (fit.l, contrast(fit, bg));
         assert!(ratio >= 4.5);
         assert!(contrast(Oklch::new(l + 0.02, 0.1, 150.0), bg) < 4.5);
     }

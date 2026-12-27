@@ -102,7 +102,7 @@ fn export_base24_starts_with_the_system_header() {
     assert_success(&output);
     let yaml = stdout_of(&output);
     assert!(yaml.starts_with("system: \"base24\""), "{yaml}");
-    assert!(yaml.contains("base00: \"232c2f\"\n"), "{yaml}");
+    assert!(yaml.contains("  base00: \"232c2f\"\n"), "{yaml}");
     assert!(yaml.contains("base05: \"e5d4b5\"\n"), "{yaml}");
 }
 
@@ -188,6 +188,45 @@ fn compare_lists_only_the_slots_that_differ() {
     assert!(!diffs.is_empty(), "{value:#?}");
     assert!(diffs.iter().all(|d| d["left"] != d["right"]));
     assert!(diffs.iter().all(|d| d["slot"].as_str().is_some()));
+}
+
+#[test]
+fn audit_exits_one_when_a_check_fails() {
+    assert_success(&themr(&["audit", "--preset", "wana dark"]));
+    let failing = themr(&["audit", "--preset", "Solarized Dark", "--json"]);
+    assert_eq!(failing.status.code(), Some(1));
+    let value: Value = serde_json::from_str(&stdout_of(&failing)).expect("the report still prints");
+    assert!(value["failures"].as_u64().unwrap() > 0);
+}
+
+#[test]
+fn fix_all_leaves_nothing_failing() {
+    let source = themr(&["show", "Solarized Dark", "--json"]);
+    let fixed = themr_with_stdin(&["fix", "--all", "--native", "-"], &stdout_of(&source));
+    assert_success(&fixed);
+    let audit = themr_with_stdin(&["audit", "--native", "-"], &stdout_of(&fixed));
+    assert_success(&audit);
+}
+
+#[test]
+fn show_import_and_export_print_the_same_bytes() {
+    let show = stdout_of(&themr(&["show", "Nord", "--json"]));
+    let export = stdout_of(&themr(&[
+        "export", "--target", "native", "--preset", "Nord",
+    ]));
+    assert_eq!(show, export);
+    let import = themr_with_stdin(&["import", "--format", "native"], &show);
+    assert_eq!(stdout_of(&import), show);
+}
+
+#[test]
+fn compare_takes_up_to_six_palettes() {
+    let output = themr(&["compare", "Nord", "Dracula", "Wana Dark", "--json"]);
+    assert_success(&output);
+    let value: Value = serde_json::from_str(&stdout_of(&output)).expect("compare JSON");
+    assert_eq!(value["palettes"].as_array().unwrap().len(), 3);
+    assert_eq!(value["rows"].as_array().unwrap().len(), 17);
+    assert!(!themr(&["compare", "Nord"]).status.success());
 }
 
 #[test]

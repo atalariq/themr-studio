@@ -57,7 +57,7 @@ pub fn Guide(
     };
     let copy_config = move |_| {
         wasm_bindgen_futures::spawn_local(async move {
-            if crate::app::write_clipboard(MCP_CONFIG).await {
+            if crate::dom::write_clipboard(MCP_CONFIG).await {
                 studio.say("MCP config copied");
             } else {
                 studio.say("clipboard blocked — select the config and copy it");
@@ -92,6 +92,7 @@ pub fn Guide(
                         <a href="#guide-foundations"><Icon name="grid"/> "Foundations"</a>
                         <a href="#guide-dictionary"><Icon name="palette"/> "Token dictionary"</a>
                         <a href="#guide-workflow"><Icon name="arrow-right"/> "Workflow"</a>
+                        <a href="#guide-together"><Icon name="columns"/> "Compare, Fusion, Live"</a>
                         <a href="#guide-exports"><Icon name="download"/> "Exports"</a>
                         <a href="#guide-ai"><Icon name="sparkles"/> "AI / MCP"</a>
                         <a href="#guide-faq"><Icon name="info"/> "FAQ"</a>
@@ -116,8 +117,8 @@ pub fn Guide(
                             <div class="guide-callout">
                                 <Icon name="info"/>
                                 <p>
-                                    "Everything stays in this browser. No account, no backend, no
-                                     network call. Use the " <strong>"Guide"</strong> " button any time."
+                                    "Everything stays in this browser. No account, no backend, and no
+                                     network call unless you connect a bridge on this machine. Use the " <strong>"Guide"</strong> " button any time."
                                 </p>
                             </div>
                         </section>
@@ -151,12 +152,12 @@ pub fn Guide(
                                 <div class="foundation-card">
                                     <Icon name="type"/>
                                     <h4>"Typography"</h4>
-                                    <p>"Two typefaces, 3–4 weights, a scale, line heights and a measure. Open Type in the header, next to the preset; every preview and export reads the same values."</p>
+                                    <p>"Two typefaces, three weights, a scale, line heights and a measure. Open Type in the header; every preview, DESIGN.md and PROMPT.md read the same values."</p>
                                 </div>
                                 <div class="foundation-card">
                                     <Icon name="spacing"/>
                                     <h4>"Spacing"</h4>
-                                    <p>"An 8px grid with a small set of steps. The spacing controls follow typography."</p>
+                                    <p>"An 8px grid with a small set of steps. Open Settings in the header to edit it."</p>
                                 </div>
                                 <div class="foundation-card">
                                     <Icon name="grid"/>
@@ -171,7 +172,7 @@ pub fn Guide(
                                 <div class="foundation-card">
                                     <Icon name="motion"/>
                                     <h4>"Motion"</h4>
-                                    <p>"Two durations and one easing. The motion controls follow the preview pass."</p>
+                                    <p>"Two durations and one easing, in Settings next to spacing."</p>
                                 </div>
                             </div>
                         </section>
@@ -216,7 +217,7 @@ pub fn Guide(
                                                             view! {
                                                                 <article class="role">
                                                                     <div class="role-head">
-                                                                        <code>{format!("--{}", r.name)}</code>
+                                                                        <code>{r.css_name()}</code>
                                                                         <span>{r.purpose}</span>
                                                                     </div>
                                                                     <dl>
@@ -243,19 +244,29 @@ pub fn Guide(
                             <h3>"From preset to handoff"</h3>
                             <ol class="guide-list">
                                 <li><strong>"Pick a preset."</strong> "Wana Dark is the default; the list is alphabetical."</li>
-                                <li><strong>"Edit a primitive."</strong> "Drag L/C/H, or type a hex. A drag is one undo step."</li>
+                                <li><strong>"Edit a primitive."</strong> "Drag L/C/H, or type a hex. A drag is one undo step. A preset or saved palette stays as it is: the edit starts a draft."</li>
                                 <li><strong>"Read the checks."</strong> "Each failure names the pair, the ratio, the floor and a fix."</li>
                                 <li><strong>"Switch scenes."</strong> "App, editor, terminal, components, landing, dashboard, mobile, docs."</li>
                                 <li><strong>"Export."</strong> "Choose a target, then copy or download. Native JSON is the lossless one."</li>
                             </ol>
                             <div class="guide-callout">
                                 <Icon name="check"/>
-                                <p>"Ctrl+Z and Ctrl+Shift+Z undo and redo. The working palette survives a reload."</p>
+                                <p>"Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes. The working palette survives a reload."</p>
                             </div>
                             <div class="guide-callout">
                                 <Icon name="settings"/>
                                 <p>"Settings (the gear) holds the workbench theme. Typography lives in the Type workspace next to the preset; type is part of the palette, so Ctrl+Z restores it."</p>
                             </div>
+                        </section>
+
+                        <section id="guide-together" class="guide-section">
+                            <p class="eyebrow">"Compare, Fusion, Live"</p>
+                            <h3>"More than one palette, more than one author"</h3>
+                            <ul class="guide-list">
+                                <li><strong>"Compare"</strong> " puts up to six palettes side by side: every primitive, the distance to yours, and the audit. Pick one colour, or a whole layer, into your draft."</li>
+                                <li><strong>"Fusion"</strong> " blends up to six palettes by weight. Weights can differ per layer, and a lock takes a colour from one source unblended."</li>
+                                <li><strong>"Live"</strong> " connects to "<code>"themr bridge"</code>" on this machine. An agent proposes changes; nothing moves until you apply one, and each is one undo step."</li>
+                            </ul>
                         </section>
 
                         <section id="guide-exports" class="guide-section">
@@ -313,13 +324,18 @@ pub fn Guide(
                                 <code>"list_presets"</code> <code>"get_palette"</code>
                                 <code>"audit_palette"</code> <code>"fix_palette"</code>
                                 <code>"export_palette"</code> <code>"import_palette"</code>
-                                <code>"compare_palette"</code>
+                                <code>"compare_palette"</code> <code>"fuse_palettes"</code>
+                            </p>
+                            <p class="guide-label">"With a bridge: themr mcp --bridge URL --token TOKEN"</p>
+                            <p class="guide-tools">
+                                <code>"get_live_state"</code> <code>"propose_palette"</code>
+                                <code>"add_live_note"</code> <code>"set_live_compare"</code>
                             </p>
                             <p class="guide-label">"Example asks"</p>
                             <ul class="guide-list">
                                 <li>"Audit Wana Dark, fix the first contrast failure, and show what changed."</li>
                                 <li>"Export base24 for Wana Light and compare it with Wana Dark."</li>
-                                <li>"Read this native palette, list every role, and write the shadcn variables."</li>
+                                <li>"Read this native palette, list every role, and propose a calmer set of accents."</li>
                             </ul>
                         </section>
 
@@ -328,19 +344,19 @@ pub fn Guide(
                             <h3>"The questions that come first"</h3>
                             <details>
                                 <summary>"Why does a contrast check fail on a preset?"</summary>
-                                <p>"Presets are starting points, not guarantees. A pair fails when its measured ratio is below the floor; the fix moves lightness and keeps hue and chroma."</p>
+                                <p>"Presets are starting points, not guarantees. A pair fails when its measured ratio is below the floor; the fix moves lightness and keeps hue, and chroma unless sRGB cannot hold it there."</p>
                             </details>
                             <details>
                                 <summary>"What does outside sRGB mean?"</summary>
                                 <p>"The browser clips a colour it cannot show. The gamut row names the maximum chroma at that lightness and hue; the fix clamps to it with a margin."</p>
                             </details>
                             <details>
-                                <summary>"Why is one token mapped to two slots?"</summary>
-                                <p>"base16 has fewer slots than the token model. Faint and border have no slot; the native format keeps them. A per-palette slot map decides which token owns which slot."</p>
+                                <summary>"Which tokens does a base16 file lose?"</summary>
+                                <p>"base16 has fewer slots than the token model. Overlay, border and purple have none; the native format keeps them. An imported scheme with its own slot map is written back the same way."</p>
                             </details>
                             <details>
                                 <summary>"Where is my palette saved?"</summary>
-                                <p>"In this browser's localStorage. Nothing leaves the device. Export native JSON if you want a file you can keep or move."</p>
+                                <p>"In this browser's localStorage, so clearing site data deletes it. Export native JSON for a file you can keep or move."</p>
                             </details>
                         </section>
                     </div>

@@ -22,18 +22,18 @@ pub const ROLES: &[RoleHelp] = &[
         exports: "base16 base00.",
     },
     RoleHelp {
-        name: "bg_dim",
+        name: "bgDim",
         group: "Neutral",
         purpose: "A sunken canvas: sidebars, gutters, the area behind a panel.",
         used_in: "Sidebar, code gutter, terminal selection context.",
-        exports: "base16 base01, or the slot map's bg_dim.",
+        exports: "base16 base01.",
     },
     RoleHelp {
         name: "surface",
         group: "Neutral",
         purpose: "The first raised layer: cards, panels, inputs, menus.",
         used_in: "Cards, dialogs, form fields, table rows.",
-        exports: "base16 base02 (generic) or base01 (Wana).",
+        exports: "base16 base02.",
     },
     RoleHelp {
         name: "overlay",
@@ -62,14 +62,14 @@ pub const ROLES: &[RoleHelp] = &[
         group: "Text",
         purpose: "Secondary text that still has to be read, not squinted at.",
         used_in: "Metadata, captions, table headers, secondary labels.",
-        exports: "base16 base04 (generic) or base03 (Wana).",
+        exports: "base16 base04.",
     },
     RoleHelp {
         name: "faint",
         group: "Text",
         purpose: "Placeholders, comments, disabled hints. Decorative, never the only cue.",
         used_in: "Placeholders, code comments, disabled labels, timestamps.",
-        exports: "base16 base03 (generic); derived when a slot map owns muted.",
+        exports: "base16 base03.",
     },
     // Hues
     RoleHelp {
@@ -119,7 +119,7 @@ pub const ROLES: &[RoleHelp] = &[
         group: "Hues",
         purpose: "A syntax hue: keywords, types, and the odd accent.",
         used_in: "Keyword/type tokens, chart series, decorative accents.",
-        exports: "base16 base0E (shared with magenta). Not a separate base16 slot.",
+        exports: "native JSON. base16 has no slot for it; base0E is magenta.",
     },
     RoleHelp {
         name: "magenta",
@@ -286,13 +286,19 @@ pub const ROLES: &[RoleHelp] = &[
     },
 ];
 
+impl RoleHelp {
+    /// The name DESIGN.md and PROMPT.md use for this token.
+    pub fn css_name(&self) -> String {
+        if self.group == "Syntax" {
+            format!("--syntax-{}", self.name)
+        } else {
+            format!("--{}", self.name)
+        }
+    }
+}
+
 pub fn find(name: &str) -> Option<&'static RoleHelp> {
-    // The UI label for one token is `bgDim`; the model and the guide use
-    // `bg_dim`. Normalise both spellings instead of keeping an alias table.
-    let key = name.replace('_', "");
-    ROLES
-        .iter()
-        .find(|role| role.name.replace('_', "").eq_ignore_ascii_case(&key))
+    ROLES.iter().find(|role| role.name == name)
 }
 
 pub fn matches(role: &RoleHelp, query: &str) -> bool {
@@ -300,9 +306,27 @@ pub fn matches(role: &RoleHelp, query: &str) -> bool {
         return true;
     }
     let q = query.to_lowercase();
-    role.name.contains(&q)
+    role.css_name().to_lowercase().contains(&q)
         || role.group.to_lowercase().contains(&q)
         || role.purpose.to_lowercase().contains(&q)
         || role.used_in.to_lowercase().contains(&q)
         || role.exports.to_lowercase().contains(&q)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use themr_engine::{SemanticKey, SyntaxKey, map::primitive_keys};
+
+    #[test]
+    fn every_token_has_an_entry() {
+        let names = primitive_keys()
+            .into_iter()
+            .map(|k| k.as_str())
+            .chain(SemanticKey::ALL.iter().map(|k| k.as_str()))
+            .chain(SyntaxKey::ALL.iter().map(|k| k.as_str()));
+        for name in names {
+            assert!(find(name).is_some(), "{name}");
+        }
+    }
 }

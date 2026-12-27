@@ -4,9 +4,10 @@
 use crate::color::{
     Oklch, contrast, fit_lightness, in_gamut, max_chroma, oklch_to_linear, wcag_grade,
 };
+use crate::map::primitive_keys;
 use crate::model::{
-    HueKey, LadderStep, NeutralKey, Palette, PrimitiveKey, ResolvableKey, SemanticKey, SyntaxKey,
-    TextKey, ladder_steps, semantic_role, syntax_role, text_role,
+    LadderStep, NeutralKey, Palette, PrimitiveKey, SemanticKey, SyntaxKey, TextKey, ladder_steps,
+    semantic_role, syntax_role, text_role,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -14,14 +15,24 @@ pub enum Fix {
     /// The colour is outside sRGB; pull chroma down to this value.
     ClampChroma { key: PrimitiveKey, to: f64 },
     /// Contrast misses its floor; move this primitive's lightness to `to`.
+    /// `chroma` only drops when sRGB cannot hold the current one there.
     MoveLightness {
         key: PrimitiveKey,
         to: f64,
+        chroma: f64,
         ratio: f64,
     },
 }
 
-#[derive(Clone, Debug)]
+impl Fix {
+    pub const fn key(self) -> PrimitiveKey {
+        match self {
+            Fix::ClampChroma { key, .. } | Fix::MoveLightness { key, .. } => key,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct ContrastCheck {
     pub name: String,
     pub layer: &'static str,
@@ -41,7 +52,7 @@ impl ContrastCheck {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GamutIssue {
     pub key: PrimitiveKey,
     pub current: Oklch,
@@ -49,7 +60,7 @@ pub struct GamutIssue {
     pub fix: Fix,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Audit {
     pub contrast: Vec<ContrastCheck>,
     pub ladder: Vec<LadderStep>,
@@ -62,21 +73,32 @@ impl Audit {
     }
 
     pub fn has_warnings(&self) -> bool {
-        self.failures() > 0 || self.ladder.iter().any(|s| s.d < 0.012)
+        self.failures() > 0 || self.ladder.iter().any(|s| !s.pass())
     }
 }
 
-fn text_bg_mode(bg: Oklch) -> &'static str {
-    if bg.l < 0.5 { "dark" } else { "light" }
-}
-
-/// `None` when no lightness of this hue reaches the floor: against a mid grey,
-/// 7:1 is unreachable from either end, and offering a move that still fails
-/// would be a lie. The row keeps its ratio and floor, and the fix is the
-/// background.
-fn contrast_fix(key: PrimitiveKey, fg: Oklch, bg: Oklch, floor: f64) -> Option<Fix> {
-    let (to, ratio) = fit_lightness(fg.c, fg.h, bg, floor, text_bg_mode(bg));
-    (ratio + 1e-9 >= floor).then_some(Fix::MoveLightness { key, to, ratio })
+/// The one move that clears a failing pair.
+///
+/// Lightness of the foreground first. When no lightness of it can reach the
+/// floor, the background is the problem, so the background moves instead.
+/// `None` only when both are mid-tones and neither move is enough on its own.
+fn contrast_fix(
+    fg_key: PrimitiveKey,
+    fg: Oklch,
+    bg_key: PrimitiveKey,
+    bg: Oklch,
+    floor: f64,
+) -> Option<Fix> {
+    let (key, to, against) = match fit_lightness(fg, bg, floor) {
+        Some(to) => (fg_key, to, bg),
+        None => (bg_key, fit_lightness(bg, fg, floor)?, fg),
+    };
+    Some(Fix::MoveLightness {
+        key,
+        to: to.l,
+        chroma: to.c,
+        ratio: contrast(to, against),
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -86,7 +108,7 @@ fn check(
     layer: &'static str,
     role: &'static str,
     fg: Oklch,
-    bg_name: &'static str,
+    bg_key: NeutralKey,
     bg: Oklch,
     floor: f64,
     fix_key: PrimitiveKey,
@@ -98,7 +120,7 @@ fn check(
         wcag_grade(ratio)
     };
     let fix = if ratio < floor {
-        contrast_fix(fix_key, fg, bg, floor)
+        contrast_fix(fix_key, fg, PrimitiveKey::Neutral(bg_key), bg, floor)
     } else {
         None
     };
@@ -108,7 +130,7 @@ fn check(
         role,
         fg,
         bg,
-        bg_name,
+        bg_name: bg_key.as_str(),
         floor,
         ratio,
         grade,
@@ -133,7 +155,7 @@ pub fn audit(p: &Palette) -> Audit {
             "text",
             text_role(*key),
             p.text.get(*key),
-            "bg",
+            NeutralKey::Bg,
             bg,
             floor,
             PrimitiveKey::Text(*key),
@@ -147,7 +169,7 @@ pub fn audit(p: &Palette) -> Audit {
             "text",
             text_role(key),
             p.text.get(key),
-            "surface",
+            NeutralKey::Surface,
             surface,
             floor,
             PrimitiveKey::Text(key),
@@ -161,7 +183,7 @@ pub fn audit(p: &Palette) -> Audit {
             "semantic",
             semantic_role(*key),
             p.semantic_color(*key),
-            "bg",
+            NeutralKey::Bg,
             bg,
             4.5,
             PrimitiveKey::Hue(p.semantic.get(*key)),
@@ -175,7 +197,7 @@ pub fn audit(p: &Palette) -> Audit {
             "syntax",
             syntax_role(*key),
             p.syntax_color(*key),
-            "bg",
+            NeutralKey::Bg,
             bg,
             3.0,
             p.syntax_primitive(*key),
@@ -183,17 +205,7 @@ pub fn audit(p: &Palette) -> Audit {
     }
 
     let mut gamut = Vec::new();
-    let mut primitive_keys: Vec<PrimitiveKey> = Vec::with_capacity(17);
-    for k in NeutralKey::ALL {
-        primitive_keys.push(PrimitiveKey::Neutral(*k));
-    }
-    for k in TextKey::ALL {
-        primitive_keys.push(PrimitiveKey::Text(*k));
-    }
-    for k in HueKey::ALL {
-        primitive_keys.push(PrimitiveKey::Hue(*k));
-    }
-    for key in primitive_keys {
+    for key in primitive_keys() {
         let c = p.primitive(key);
         if !in_gamut(oklch_to_linear(c), 1e-6) {
             let max = max_chroma(c.l, c.h, 1e-4);
@@ -267,36 +279,116 @@ pub fn apply_fix(p: &mut Palette, fix: Fix) {
             c.c = to;
             p.set_primitive(key, c);
         }
-        Fix::MoveLightness { key, to, .. } => {
+        Fix::MoveLightness {
+            key, to, chroma, ..
+        } => {
             let mut c = p.primitive(key);
             c.l = to;
+            c.c = chroma;
             p.set_primitive(key, c);
         }
     }
 }
 
-/// Coarse role lookup used by the UI for a resolvable token.
-pub fn resolvable_role(key: ResolvableKey) -> &'static str {
-    match key {
-        ResolvableKey::Semantic(k) => semantic_role(k),
-        ResolvableKey::Syntax(k) => syntax_role(k),
+/// Apply fixes until nothing failing can still be fixed, and name the checks
+/// that were cleared. `locked` keeps primitives the caller wants untouched.
+pub fn fix_all(p: &mut Palette, locked: impl Fn(PrimitiveKey) -> bool) -> Vec<String> {
+    let mut fixed = Vec::new();
+    // Two rows can pull one shared primitive in opposite directions, so the
+    // number of moves is bounded rather than trusted to settle.
+    for _ in 0..64 {
+        let report = audit(p);
+        let gamut = report
+            .gamut
+            .iter()
+            .map(|g| (format!("{} gamut", g.key.as_str()), g.fix));
+        let contrast = report
+            .contrast
+            .iter()
+            .filter(|c| !c.pass())
+            .filter_map(|c| c.fix.map(|fix| (c.name.clone(), fix)));
+        let Some((name, fix)) = gamut.chain(contrast).find(|(_, fix)| !locked(fix.key())) else {
+            break;
+        };
+        apply_fix(p, fix);
+        if !fixed.contains(&name) {
+            fixed.push(name);
+        }
     }
+    let still = audit(p);
+    fixed.retain(|name| !still.contrast.iter().any(|c| c.name == *name && !c.pass()));
+    fixed
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    use crate::color::{contrast_hex, hex_to_oklch, oklch_to_hex};
+    use crate::model::HueKey;
+
+    const RED: PrimitiveKey = PrimitiveKey::Hue(HueKey::Red);
+    const CANVAS: PrimitiveKey = PrimitiveKey::Neutral(NeutralKey::Bg);
+
     #[test]
-    fn an_unreachable_floor_offers_no_lightness_fix() {
-        let bg = crate::color::hex_to_oklch("#777777");
-        let fg = crate::color::hex_to_oklch("#000000");
-        // Neither black nor white reaches 7:1 against mid grey.
-        assert!(contrast_fix(PrimitiveKey::Hue(crate::model::HueKey::Red), fg, bg, 7.0).is_none());
-        // The same pair at 4.5:1 is reachable, so the fix stays.
-        assert!(contrast_fix(PrimitiveKey::Hue(crate::model::HueKey::Red), fg, bg, 4.5).is_some());
+    fn an_unreachable_floor_moves_the_background_instead() {
+        let grey = hex_to_oklch("#777777");
+        let black = hex_to_oklch("#000000");
+        // Neither black nor white reaches 7:1 on mid grey, so the grey moves.
+        let fix = contrast_fix(RED, black, CANVAS, grey, 7.0).unwrap();
+        assert_eq!(fix.key(), CANVAS);
+        // 4.5:1 is reachable, so the token moves.
+        let fix = contrast_fix(RED, grey, CANVAS, grey, 4.5).unwrap();
+        assert_eq!(fix.key(), RED);
+        // Two mid greys: no single move reaches 7:1.
+        assert!(contrast_fix(RED, grey, CANVAS, grey, 7.0).is_none());
     }
-    use crate::color::oklch_to_hex;
+
+    #[test]
+    fn every_offered_fix_holds_in_hex_and_in_gamut() {
+        for p in all_presets() {
+            for row in audit(&p).contrast.iter().filter(|c| !c.pass()) {
+                let Some(fix) = row.fix else { continue };
+                let mut fixed = p.clone();
+                apply_fix(&mut fixed, fix);
+                let after = audit(&fixed);
+                let same = after.contrast.iter().find(|c| c.name == row.name).unwrap();
+                let hex = contrast_hex(&oklch_to_hex(same.fg), &oklch_to_hex(same.bg));
+                assert!(hex >= row.floor, "{} {}: {hex}", p.name, row.name);
+                assert!(
+                    in_gamut(oklch_to_linear(fixed.primitive(fix.key())), 1e-6),
+                    "{} {}",
+                    p.name,
+                    row.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fix_all_clears_every_preset_without_burying_the_text() {
+        for mut p in all_presets() {
+            fix_all(&mut p, |_| false);
+            let after = audit(&p);
+            assert_eq!(after.failures(), 0, "{}", p.name);
+            let (text, muted) = (
+                contrast(p.text.text, p.neutral.bg),
+                contrast(p.text.muted, p.neutral.bg),
+            );
+            assert!(text >= muted, "{}: {text:.2} < {muted:.2}", p.name);
+        }
+    }
+
+    #[test]
+    fn fix_all_leaves_locked_primitives_alone() {
+        let mut p = preset("Wana Dark").unwrap();
+        p.text.text = p.neutral.bg;
+        let before = p.text.text;
+        let fixed = fix_all(&mut p, |k| k == PrimitiveKey::Text(TextKey::Text));
+        assert_eq!(p.text.text, before);
+        assert!(!fixed.contains(&"text/bg".to_string()));
+    }
+
     use crate::presets::{all_presets, preset};
 
     #[test]
@@ -386,7 +478,7 @@ mod tests {
             .expect("text/bg row");
         assert!(!fail.pass());
         match fail.fix {
-            Some(Fix::MoveLightness { key, to, ratio }) => {
+            Some(Fix::MoveLightness { key, to, ratio, .. }) => {
                 assert_eq!(key, PrimitiveKey::Text(TextKey::Text));
                 assert!(to > 0.5);
                 assert!(ratio >= fail.floor);

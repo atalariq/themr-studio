@@ -1,7 +1,7 @@
 //! localStorage persistence: saved palettes, multi-WIP drafts, last WIP pointer,
 //! compare column list, and the working palette, all in native JSON v1.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use themr_engine::{Palette, from_native_json, preset, to_native_json};
 
@@ -14,53 +14,128 @@ const CHROME_KEY: &str = "themr.studio.chrome.v1";
 const ONBOARDED_KEY: &str = "themr.studio.onboarded.v1";
 const LESSONS_KEY: &str = "themr.studio.lessons.v1";
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok()?
+/// Appended to a key to keep a copy of a value that could not be read.
+const DAMAGED_SUFFIX: &str = ".damaged";
+const WIP_SUFFIX: &str = " (WIP)";
+
+/// The three calls this module makes, so the rest of it runs under `cargo test`
+/// on a host that has no browser.
+#[cfg(target_arch = "wasm32")]
+mod raw {
+    fn storage() -> Option<web_sys::Storage> {
+        web_sys::window()?.local_storage().ok()?
+    }
+
+    pub fn get(key: &str) -> Option<String> {
+        storage()?.get_item(key).ok().flatten()
+    }
+
+    pub fn set(key: &str, value: &str) -> bool {
+        storage().is_some_and(|s| s.set_item(key, value).is_ok())
+    }
+
+    pub fn remove(key: &str) {
+        if let Some(s) = storage() {
+            let _ = s.remove_item(key);
+        }
+    }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod raw {
+    use std::cell::{Cell, RefCell};
+    use std::collections::BTreeMap;
+
+    std::thread_local! {
+        static ITEMS: RefCell<BTreeMap<String, String>> = const { RefCell::new(BTreeMap::new()) };
+        static FULL: Cell<bool> = const { Cell::new(false) };
+    }
+
+    pub fn get(key: &str) -> Option<String> {
+        ITEMS.with_borrow(|items| items.get(key).cloned())
+    }
+
+    pub fn set(key: &str, value: &str) -> bool {
+        if FULL.get() {
+            return false;
+        }
+        ITEMS.with_borrow_mut(|items| items.insert(key.to_string(), value.to_string()));
+        true
+    }
+
+    pub fn remove(key: &str) {
+        ITEMS.with_borrow_mut(|items| items.remove(key));
+    }
+
+    /// Make every write fail, as a full or blocked browser store does.
+    #[cfg(test)]
+    pub fn refuse_writes(refuse: bool) {
+        FULL.set(refuse);
+    }
+}
+
+/// A map that cannot be read is copied aside first: the next save writes the
+/// key again, and that must not be what destroys someone's palettes.
 fn read_map(key: &str) -> BTreeMap<String, String> {
-    storage()
-        .and_then(|s| s.get_item(key).ok().flatten())
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default()
+    let Some(text) = raw::get(key) else {
+        return BTreeMap::new();
+    };
+    serde_json::from_str(&text).unwrap_or_else(|_| {
+        raw::set(&format!("{key}{DAMAGED_SUFFIX}"), &text);
+        BTreeMap::new()
+    })
 }
 
 fn write_map(key: &str, index: &BTreeMap<String, String>) -> bool {
-    let Some(s) = storage() else {
-        return false;
-    };
-    let Ok(raw) = serde_json::to_string(index) else {
-        return false;
-    };
-    s.set_item(key, &raw).is_ok()
+    serde_json::to_string(index).is_ok_and(|text| raw::set(key, &text))
 }
 
-/// Generate a unique, non-colliding WIP draft name for `base` so an auto-fork
-/// or fusion never silently overwrites an existing draft.
+/// The storage key of a palette list that could not be read, if there is one.
+pub fn damaged_list() -> Option<String> {
+    [INDEX_KEY, DRAFTS_KEY].into_iter().find_map(|key| {
+        let text = raw::get(key)?;
+        serde_json::from_str::<BTreeMap<String, String>>(&text)
+            .is_err()
+            .then(|| format!("{key}{DAMAGED_SUFFIX}"))
+    })
+}
+
+/// The name without its draft marker: what an export, a link or a bridge sees.
+pub fn plain_name(name: &str) -> &str {
+    let trimmed = name.trim();
+    trimmed.strip_suffix(WIP_SUFFIX).unwrap_or(trimmed).trim()
+}
+
+/// A draft name for `base` that no stored palette has, so a fork or a fusion
+/// never overwrites one.
 pub fn unique_wip_name(base: &str) -> String {
-    let trimmed = base
-        .trim()
-        .strip_suffix(" (WIP)")
-        .unwrap_or(base.trim())
-        .trim();
-    let stem = if trimmed.is_empty() {
-        "Untitled"
-    } else {
-        trimmed
+    let stem = match plain_name(base) {
+        "" => "Untitled",
+        name => name,
     };
-    let existing = draft_names();
-    let first = format!("{stem} (WIP)");
-    if !existing.contains(&first) {
-        return first;
-    }
-    let mut n = 2usize;
-    loop {
-        let candidate = format!("{stem} {n} (WIP)");
-        if !existing.contains(&candidate) {
-            return candidate;
-        }
-        n += 1;
-    }
+    free_name(|n| match n {
+        1 => format!("{stem}{WIP_SUFFIX}"),
+        n => format!("{stem} {n}{WIP_SUFFIX}"),
+    })
+}
+
+/// `base`, or the first `base 2`, `base 3`… that no draft, saved palette or
+/// preset has.
+pub fn unique_name(base: &str) -> String {
+    free_name(|n| match n {
+        1 => base.to_string(),
+        n => format!("{base} {n}"),
+    })
+}
+
+fn free_name(candidate: impl Fn(usize) -> String) -> String {
+    let (drafts, saved) = (read_map(DRAFTS_KEY), read_map(INDEX_KEY));
+    (1..)
+        .map(candidate)
+        .find(|name| {
+            !drafts.contains_key(name) && !saved.contains_key(name) && preset(name).is_none()
+        })
+        .expect("an unbounded range has a free name")
 }
 
 /// Named saved palettes, sorted by name.
@@ -116,35 +191,27 @@ pub fn delete_draft(name: &str) -> bool {
 }
 
 pub fn last_wip() -> Option<String> {
-    storage()
-        .and_then(|s| s.get_item(LAST_WIP_KEY).ok().flatten())
-        .filter(|name| !name.is_empty() && load_draft(name).is_some())
+    raw::get(LAST_WIP_KEY).filter(|name| !name.is_empty() && load_draft(name).is_some())
 }
 
 pub fn set_last_wip(name: Option<&str>) {
-    let Some(s) = storage() else {
-        return;
-    };
     match name {
         Some(n) if !n.is_empty() => {
-            let _ = s.set_item(LAST_WIP_KEY, n);
+            raw::set(LAST_WIP_KEY, n);
         }
-        _ => {
-            let _ = s.remove_item(LAST_WIP_KEY);
-        }
+        _ => raw::remove(LAST_WIP_KEY),
     }
 }
 
 pub fn compare_list() -> Vec<String> {
-    storage()
-        .and_then(|s| s.get_item(COMPARE_KEY).ok().flatten())
-        .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
+    raw::get(COMPARE_KEY)
+        .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }
 
 pub fn set_compare_list(list: &[String]) {
-    if let (Some(s), Ok(raw)) = (storage(), serde_json::to_string(list)) {
-        let _ = s.set_item(COMPARE_KEY, &raw);
+    if let Ok(text) = serde_json::to_string(list) {
+        raw::set(COMPARE_KEY, &text);
     }
 }
 
@@ -155,54 +222,40 @@ pub fn resolve_any(name: &str) -> Option<Palette> {
         .or_else(|| preset(name))
 }
 
-pub fn persist_current(palette: &Palette) {
-    if let Some(s) = storage() {
-        let _ = s.set_item(CURRENT_KEY, &to_native_json(palette));
-    }
+pub fn persist_current(palette: &Palette) -> bool {
+    raw::set(CURRENT_KEY, &to_native_json(palette))
 }
 
 pub fn restore_current() -> Option<Palette> {
-    storage()
-        .and_then(|s| s.get_item(CURRENT_KEY).ok().flatten())
-        .and_then(|raw| from_native_json(&raw).ok())
+    raw::get(CURRENT_KEY).and_then(|text| from_native_json(&text).ok())
 }
 
 /// A UI preference, not palette data: absent means on.
 pub fn chrome_enabled() -> bool {
-    storage()
-        .and_then(|s| s.get_item(CHROME_KEY).ok().flatten())
-        .map(|v| v != "0")
-        .unwrap_or(true)
+    raw::get(CHROME_KEY).is_none_or(|v| v != "0")
 }
 
 pub fn set_chrome_enabled(on: bool) {
-    if let Some(s) = storage() {
-        let _ = s.set_item(CHROME_KEY, if on { "1" } else { "0" });
-    }
+    raw::set(CHROME_KEY, if on { "1" } else { "0" });
 }
 
 pub fn onboarded() -> bool {
-    storage()
-        .and_then(|s| s.get_item(ONBOARDED_KEY).ok().flatten())
-        .is_some()
+    raw::get(ONBOARDED_KEY).is_some()
 }
 
 pub fn set_onboarded() {
-    if let Some(s) = storage() {
-        let _ = s.set_item(ONBOARDED_KEY, "1");
-    }
+    raw::set(ONBOARDED_KEY, "1");
 }
 
 /// Exercise ids the reader has ticked in the Lessons section.
-pub fn lessons_done() -> std::collections::BTreeSet<String> {
-    storage()
-        .and_then(|s| s.get_item(LESSONS_KEY).ok().flatten())
-        .and_then(|raw| serde_json::from_str(&raw).ok())
+pub fn lessons_done() -> BTreeSet<String> {
+    raw::get(LESSONS_KEY)
+        .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }
 
-pub fn set_lessons_done(done: &std::collections::BTreeSet<String>) {
-    if let (Some(s), Ok(raw)) = (storage(), serde_json::to_string(done)) {
-        let _ = s.set_item(LESSONS_KEY, &raw);
+pub fn set_lessons_done(done: &BTreeSet<String>) {
+    if let Ok(text) = serde_json::to_string(done) {
+        raw::set(LESSONS_KEY, &text);
     }
 }
