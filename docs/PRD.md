@@ -73,7 +73,7 @@ palette staying the source of truth across all of it.
 | Preview | **8 scenes**: app, editor (generic, treesitter roles), terminal ANSI 16, components, landing, dashboard, mobile, docs with an ad slot. The Type workspace is separate |
 | Export | **6 targets**: base16 YAML, base24 YAML/JSON, DESIGN.md, PROMPT.md, **native palette JSON v1**. base16/base24 follow the [tinted-theming spec 0.11](https://github.com/tinted-theming/home/blob/main/builder.md) layout, with colours under `palette:`. CSS, shadcn and terminal configs were removed by the owner; see §8.17 |
 | Import | base16/base24 YAML or JSON (nested or flat, quoted or bare hex, optional slot map) **and** native JSON v1, pasted or from a file |
-| Persistence | named palettes in localStorage, multi-WIP drafts (`themr.studio.drafts.v1`) with auto-forking when editing a built-in preset, quick-return `"Back to <last WIP>"` header button, promote/copy/delete WIP controls with an Undo after a delete, persisted Compare list (`themr.studio.compare.v1`), working palette restored on reload |
+| Persistence | named palettes in localStorage, multi-WIP drafts (`themr.studio.drafts.v1`) with auto-forking when editing a built-in preset, quick-return `"Back to <last WIP>"` header button, promote/copy/delete WIP controls with an Undo after a delete, persisted Compare list (`themr.studio.compare.v1`), working palette restored on reload. "Back up all" writes every saved palette and draft to one `themr.backup/1` file; restoring adds what is missing and never replaces a palette |
 | Compare workspace | Header workspace: compare 2 to 6 palettes side-by-side (Column 1 = active palette; Columns 2–6 from WIP Drafts, Saved, or Built-in Presets) with mini live preview cards, audit scoreboard, 17-primitive OKLCH/Hex/ΔE matrix, one-click `"Pick → WIP"` and layer transfer (`Neutrals` / `Text` / `Accents → WIP`), and `"Fuse these →"` hand-off. Maths in `themr_engine::compare` |
 | Fusion workspace | Header workspace: deterministic 2 to 6 source OKLCH palette fusion with global and per-layer (`Neutrals`, `Text`, `Accents`) weight mixers, per-primitive source locks, chroma-weighted circular hue mean with achromatic guard, automatic sRGB gamut clamping, optional contrast auto-fit, and apply-to-WIP or save-as-new-WIP actions. Maths in `themr_engine::fusion` |
 | Local AI multiplayer | Optional localhost-only HTTP/1.1 + SSE bridge (`themr bridge`) + Studio `Live` dialog (completely offline when disconnected; zero network calls until user connects or opens `#bridge=...&token=<owner_token>`). Separate `owner_token` (Studio) and `agent_token` (`themr mcp`; `403` on owner-only endpoints), proposal-first by default (`Allow Direct Co-Edit` OFF), with agent presence badges, before/after swatch & audit-delta proposal cards, primitive-scoped token notes, overlapping edits merged per value, and symlink-safe atomic `--file` writes with a `.bak` of the original |
@@ -86,10 +86,10 @@ palette staying the source of truth across all of it.
 | Inspector | Hover a preview element to see its original token, hex and purpose, even during simulation |
 | Colour vision simulation | Preview-only protanopia, deuteranopia, and tritanopia in all eight scenes. [Machado et al. (2009), Table 1](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html) at severity 1.0. Palette values, contrast results, and exports do not change. |
 | Accessibility | Every interactive element has an accessible name (0 unnamed of 188 in a runtime scan), the page has one `h1` and named landmark regions, and dialogs are native modals: focus moves in, Tab stays inside, Esc closes, and focus returns to the trigger. axe-core reports no violation outside the colour-contrast rule, which is the user's palette showing through and is reported by the checks panel instead. The focus ring measures 6.52:1 against the background and 7.25:1 against the panel. Every transition sits behind `prefers-reduced-motion: no-preference`: 0.15s normally, none under reduce. |
-| Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI with actions pinned by commit, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) with a content security policy in `_headers` |
+| Tooling | `flake.nix` (Rust stable + wasm target + Trunk + Binaryen), CI with actions pinned by commit and the browser smoke, Cloudflare Workers Static Assets deploy (`wrangler.jsonc`) with a content security policy in `_headers` |
 
-Measured release build (after the v0.7 audit): **560.6 KiB gzip** total (wasm
-539.1 KiB, JS 8.4 KiB, CSS 11.8 KiB, HTML 1.1 KiB, SVG 0.2 KiB). v0.7.0 itself
+Measured release build (with backup and restore): **567.3 KiB gzip** total (wasm
+545.7 KiB, JS 8.5 KiB, CSS 11.8 KiB, HTML 1.1 KiB, SVG 0.2 KiB). v0.7.0 itself
 measured 529.4 KiB with the same toolchain, without the SVG.
 
 ### 4.2 Remaining — P1
@@ -139,6 +139,7 @@ crates/themr-engine/src/
 crates/themr-studio/src/
   state.rs        Studio: the only mutation surface (history + WIP drafts)
   storage.rs      localStorage (saved, WIP drafts, last WIP, compare list)
+  backup.rs       one file with every stored palette, and the restore
   live.rs         optional localhost SSE/HTTP bridge client (offline by default)
   dom.rs          clipboard, download, file picking, focus helpers
   components/     editor, previews, checks, workspaces, library, export, guide, settings
@@ -307,6 +308,14 @@ lands and round-trips without a v2 — the workbench just does not edit it.
     Markdown in `docs/guide/` and stay out of the wasm; Lessons ships a summary,
     an exercise and a tool button per chapter, and `include_str!` makes a
     missing chapter a build error.
+24. **Backup is a file, not a sync:** local storage was the only copy of a saved
+    palette, so one file now carries all of them. Restoring only adds, which
+    makes it safe to repeat and to use for moving to another browser. Accounts
+    and sync stay out (§4.3).
+25. **1.x is a compatibility promise:** `docs/STABILITY.md` names the files, links,
+    storage, commands and tools that hold, with the test behind each promise. Files
+    recorded from earlier releases are the evidence. The engine's Rust API is not
+    part of it.
 
 ## 9. Next session entry point
 

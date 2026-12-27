@@ -23,6 +23,11 @@ Semantic Versioning.
 
 ### Added
 
+- "Back up all" writes every saved palette and draft to one file. Restoring it
+  adds what is missing and never replaces a palette.
+- `docs/STABILITY.md` lists what 1.x will keep compatible. Tests read files,
+  links, storage and bridge messages recorded from earlier releases.
+- CI runs the browser smoke, so a page that breaks is not deployed.
 - `themr fix --all`, `themr compare` for 2 to 6 palettes, and `themr bridge
   --origin` for a self-hosted Studio.
 - `themr bridge --file` copies the original to `<file>.bak` before the first

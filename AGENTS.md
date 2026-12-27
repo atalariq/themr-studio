@@ -12,7 +12,8 @@ No backend, no accounts, and no network calls at runtime unless the user connect
 the optional bridge, which only listens on this machine.
 
 `docs/PRD.md` is the source of truth for scope. `LICENSES.md` is the source of
-truth for preset provenance. If code and those documents disagree, fix one of
+truth for preset provenance. `docs/STABILITY.md` lists what must stay compatible;
+its fixtures are never regenerated to make a test pass. If code and those documents disagree, fix one of
 them in the same change.
 
 ## Architecture map
@@ -25,6 +26,7 @@ crates/themr-engine/     pure Rust: colour math, token model, history,
 crates/themr-studio/     Leptos 0.8 CSR + Trunk; UI only
   src/state.rs           the only place that mutates history
   src/storage.rs         localStorage: saved palettes, drafts, compare list
+  src/backup.rs          one file with every stored palette, and the restore
   src/live.rs            bridge client, offline until the user connects
   src/dom.rs             clipboard, download, file picking, focus helpers
   src/components/        token editor, preview scenes, checks, workspaces
@@ -35,7 +37,8 @@ crates/themr-studio/     Leptos 0.8 CSR + Trunk; UI only
 crates/themr-cli/        `themr` binary: CLI subcommands and stdio MCP;
                          pure tool logic in src/tools.rs, the localhost
                          bridge in src/bridge/
-docs/                    PRD, ship checklist, smoke notes, guide, screenshot
+docs/                    PRD, stability promises, ship checklist, smoke notes,
+                         guide, screenshot
 ```
 
 The engine has no framework, network, filesystem, or global state. It is the

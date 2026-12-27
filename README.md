@@ -46,6 +46,8 @@ numbers, export to wherever the palette is consumed.
   agents can inspect state, post primitive notes, suggest compare lists, and
   submit proposal-first palette diffs (`Allow Direct Co-Edit` is OFF by default).
 - **Custom presets.** Saved palettes and WIP drafts join the preset select and survive a switch.
+- **Backup.** One file with every saved palette and draft, and a restore that adds
+  them back without replacing anything.
 - **29 curated presets** with pinned upstream provenance in
   [LICENSES.md](LICENSES.md).
 - **No backend.** Static build, localStorage persistence, and no network calls
@@ -80,6 +82,7 @@ crates/themr-cli/      `themr` binary: CLI subcommands and a local MCP server
 docs/PRD.md            scope and acceptance criteria
 docs/SHIP.md           release and rollback checklist
 docs/SMOKE.md          what the browser checks prove
+docs/STABILITY.md      what 1.x keeps compatible: files, links, storage, CLI, MCP
 docs/guide/            build-your-own design system course, with case studies
 AGENTS.md              working rules for coding agents
 ```

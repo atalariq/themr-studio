@@ -10,10 +10,12 @@ localStorage and in the six files the workbench exports.
 - [ ] `cargo clippy -p themr-studio --target wasm32-unknown-unknown -- -D warnings`
       passes.
 - [ ] `cargo test --workspace` passes.
-- [ ] `scripts/smoke.sh` reports `0 failed` against a release build. It covers
-      the eight scenes, the workspaces, drafts, the six export targets, reload,
-      the share round-trip, accessible names, axe-core and both reduced-motion
-      states. What it cannot
+- [ ] Nothing on `docs/STABILITY.md` broke, and no file in a `fixtures/` folder was
+      edited. If this release writes something new, its fixtures are recorded.
+- [ ] `scripts/smoke.sh` reports `0 failed` against a release build. CI runs it
+      too, and a deploy waits for CI. It covers the eight scenes, the workspaces,
+      drafts, the backup, the six export targets, reload, the share round-trip,
+      accessible names, axe-core and both reduced-motion states. What it cannot
       prove is listed in `docs/SMOKE.md`.
 - [ ] Exports are deterministic: the same palette renders the same bytes twice,
       and the native JSON round-trips every preset.
@@ -40,5 +42,6 @@ localStorage and in the six files the workbench exports.
   when a palette starts in the workbench. An imported scheme keeps its own values
   until you edit the primitive behind them.
 - Palette edits stay in one browser; there is no account and no sync.
+  "Back up all" is the way to move them or keep a copy.
 - The previews are illustrations, not parsers: tokenising, editor file switching
   and docs anchors are out of scope by decision (PRD §8).
