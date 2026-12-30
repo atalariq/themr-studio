@@ -81,7 +81,7 @@ Binaryen. Trunk manages wasm-bindgen itself.
 7. **Preset hex needs provenance.** `presets_data.rs` copies the slot tables of
    the pinned tinted-theming commit recorded in `LICENSES.md`; the hand-placed
    presets take every value from the upstream file named there; Wana Dark/Light
-   are project-original and authored in OKLCH. Do not invent or edit preset hex
+   are unedited copies of the palette files in atalariq/wana. Do not invent or edit preset hex
    by hand; a scheme that lacks a role repeats its nearest neighbour rather than
    inventing a colour.
 8. **Budget is measured.** CI prints the per-file and total gzip size; there is

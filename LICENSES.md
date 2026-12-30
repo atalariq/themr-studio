@@ -28,8 +28,8 @@ tables and `presets.rs` for the six placed by hand.
 | Dracula | [dracula/dracula-theme](https://github.com/dracula/dracula-theme) | MIT | the [Dracula specification](https://draculatheme.com/spec) and [`dracula/xresources`](https://github.com/dracula/xresources) |
 | Flexoki Dark | [kepano/flexoki](https://github.com/kepano/flexoki) | MIT | the palette tables in its own README |
 | Flexoki Light | [kepano/flexoki](https://github.com/kepano/flexoki) | MIT | the palette tables in its own README |
-| Wana Dark | project original (this repository) | MIT | authored directly in OKLCH ("Dune Dark") |
-| Wana Light | project original (this repository) | MIT | authored directly in OKLCH ("Sietch Light") |
+| Wana Dark | [atalariq/wana](https://github.com/atalariq/wana), same author | MIT | `palette/wana-dark.json` at `a94af9e` ("Dune Dark"), copied unedited |
+| Wana Light | [atalariq/wana](https://github.com/atalariq/wana), same author | MIT | `palette/wana-light.json` at `a94af9e` ("Sietch Light"), copied unedited |
 | Nord | [nordtheme/nord](https://github.com/nordtheme/nord) | MIT | `nord.yaml` |
 | Tokyo Night | [folke/tokyonight.nvim](https://github.com/folke/tokyonight.nvim) | Apache-2.0 | `tokyo-night-dark.yaml` |
 | Tokyo Night Storm | [folke/tokyonight.nvim](https://github.com/folke/tokyonight.nvim) | Apache-2.0 | `tokyo-night-storm.yaml` |

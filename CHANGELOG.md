@@ -5,6 +5,15 @@ Semantic Versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- **The Wana presets are now copies of the files in atalariq/wana,** which owns
+  the palette. This brings in its newer red, muted and brown (dark), its
+  adjusted accent and status hues (light), and punctuation in `muted`.
+- Wana exports follow the palette's own slot map: `base01` is `surface`,
+  `base02` `overlay`, `base03` `muted`, `base04` `faint` and `base10` `bgDim`.
+  Before, comments landed on `faint`, which is too dim to read.
+
 ## [0.8.0] - 2026-12-27
 
 ### Changed

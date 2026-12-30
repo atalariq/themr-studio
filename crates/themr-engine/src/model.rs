@@ -322,16 +322,6 @@ impl Semantic {
         }
     }
 
-    pub const fn wana() -> Self {
-        Self {
-            accent: HueKey::Orange,
-            success: HueKey::Green,
-            warning: HueKey::Yellow,
-            error: HueKey::Red,
-            info: HueKey::Blue,
-        }
-    }
-
     pub fn get(&self, key: SemanticKey) -> HueKey {
         match key {
             SemanticKey::Accent => self.accent,
@@ -406,28 +396,6 @@ const fn txt(t: TextKey) -> SyntaxTarget {
 }
 
 impl Syntax {
-    /// Wana reading: orange keywords, green strings, yellow calls, cyan types.
-    pub const fn wana() -> Self {
-        Self {
-            keyword: hue(HueKey::Orange),
-            string: hue(HueKey::Green),
-            number: hue(HueKey::Magenta),
-            constant: hue(HueKey::Magenta),
-            comment: txt(TextKey::Muted),
-            function: hue(HueKey::Yellow),
-            method: hue(HueKey::Yellow),
-            type_: hue(HueKey::Cyan),
-            class: hue(HueKey::Cyan),
-            namespace: hue(HueKey::Purple),
-            variable: txt(TextKey::Text),
-            parameter: txt(TextKey::Text),
-            property: hue(HueKey::Blue),
-            operator: hue(HueKey::Brown),
-            punctuation: txt(TextKey::Faint),
-            macro_: hue(HueKey::Red),
-        }
-    }
-
     /// Warm-terminal reading: keywords red, strings green, calls blue.
     pub const fn gruvbox() -> Self {
         Self {
@@ -807,6 +775,7 @@ mod tests {
     #[test]
     fn editing_a_token_drops_only_the_slots_derived_from_it() {
         let mut p = crate::presets::preset("Wana Dark").expect("preset");
+        p.passthrough.clear();
         for slot in ["base07", "base12", "base13"] {
             p.passthrough.insert(slot.into(), "123456".into());
         }

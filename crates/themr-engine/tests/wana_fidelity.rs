@@ -2,7 +2,7 @@
 //! slot behind each token, so an imported Wana file must export unchanged.
 //!
 //! The values are a frozen third-party-style fixture, not the shipped Wana
-//! presets, which are authored in OKLCH and carry no slot map.
+//! presets, which are copied from atalariq/wana.
 
 use themr_engine::color::oklch_to_hex;
 use themr_engine::export::base16::{base16_yaml, base24_slots, base24_yaml};
